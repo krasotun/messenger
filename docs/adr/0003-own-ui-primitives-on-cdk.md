@@ -2,7 +2,7 @@
 
 - Дата: 2026-06-05
 - Статус: superseded by [0009-ui-kit-instead-of-own-primitives](./0009-ui-kit-instead-of-own-primitives.md)
-- Issue: -
+- Issue: #69
 
 ADR заведен задним числом 2026-08-27 (#69): решение принято до внедрения
 OpenSpec, дата взята по добавлению `@angular/cdk` в зависимости (`c6cc275`).
