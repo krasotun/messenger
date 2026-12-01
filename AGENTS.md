@@ -105,10 +105,11 @@ issue на GitHub: цель, поведение и сценарии живут �
 ## Agent skills
 
 Скиллы конвейера matt flow - `grill-with-docs`, `to-spec`, `to-tickets`,
-`implement`, `code-review`, `retro` - это и есть рабочий процесс проекта:
-`implement` ведет реализацию тикета, `code-review` - ревью его диффа.
-Скиллы помечены `disable-model-invocation`: запускает их человек, агент сам
-их не вызывает.
+`implement`, `code-review`, `retro` - это и есть рабочий процесс проекта.
+`grill-with-docs`, `to-spec`, `to-tickets`, `implement` и `retro` помечены
+`disable-model-invocation`: запускает их человек, агент сам их не вызывает.
+Внутри `implement` агент вызывает `tdd` на заранее согласованных швах, а по
+завершении - `code-review` для ревью диффа тикета.
 
 Прочие скиллы (`domain-modeling`, `codebase-design`, `grilling` и другие) -
 только по явному запросу. Исключения: `domain-modeling` срабатывает сам при
