@@ -53,8 +53,6 @@ application (`data/`) не знает
 - Уровень теста по слою: application specs для сценариев и state,
   infrastructure specs для API/мапперов, component specs для UI behavior,
   guard/routing specs для навигации, e2e для сквозных сценариев.
-- Quality gates перед завершением задачи: `npm run lint`, `npm run test:ci`;
-  `npm run e2e` - если затронут сквозной пользовательский сценарий.
 - Новый экран, модалка или заметный элемент интерфейса закрывается
   скриншотным e2e-тестом: component specs проверяют поведение, но не то,
   как экран выглядит. Тест кладется рядом с обычным e2e фичи
