@@ -1,6 +1,6 @@
 import { sameTag, SheriffConfig } from '@softarc/sheriff-core';
 
-// Границы модулей по папкам (docs/adr/2026-10-28-page-part-stores-and-folder-boundaries.md).
+// Границы модулей по папкам (docs/adr/0007-page-part-stores-and-folder-boundaries.md).
 export const config: SheriffConfig = {
   enableBarrelLess: true,
   modules: {
