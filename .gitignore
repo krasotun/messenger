@@ -54,5 +54,5 @@ node_modules/
 /playwright/.auth/
 
 
-# Teaching workspace (/teach): лично мое, в историю проекта не идет
+# Личные заметки, не часть проекта
 /learning/
