@@ -99,10 +99,9 @@ describe('CurrentUserAvatarMenu', () => {
     it('shows settings and logout when the avatar is clicked', async () => {
       await openMenu();
 
-      expect(screen.queryByRole('menuitem', { name: 'Edit profile' })).not.toBeInTheDocument();
       expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
-      expect(screen.queryByRole('menuitem', { name: 'Change password' })).not.toBeInTheDocument();
       expect(screen.getByRole('menuitem', { name: 'Logout' })).toBeInTheDocument();
+      expect(screen.getAllByRole('menuitem')).toHaveLength(2);
     });
 
     it('closes the menu when an action is chosen', async () => {

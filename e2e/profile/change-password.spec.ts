@@ -90,3 +90,29 @@ test('keeps the form open with an error when the old password is wrong', async (
   await expect(page).toHaveURL(/\/settings\/password$/);
   await expect(page.getByRole('textbox', { name: 'Old password' })).toHaveValue('wrongOldPassword');
 });
+
+test('opens the password address with only session restoration and no profile request', async ({
+  page,
+  request,
+}) => {
+  const user = { ...mockUser, login: 'directPasswordLogin', email: 'direct-password@email.email' };
+  await request.post('http://localhost:3000/auth/signup', { data: user });
+  await page.context().request.post('http://localhost:3000/auth/signin', {
+    data: { login: user.login, password: user.password },
+  });
+  let currentUserRequests = 0;
+  await page.route('**/auth/user', async (route) => {
+    currentUserRequests++;
+    if (currentUserRequests === 1) {
+      await route.continue();
+    } else {
+      await route.fulfill({ status: 500, json: { reason: 'Profile unavailable' } });
+    }
+  });
+  await page.goto('/settings/password');
+  await expect(page).toHaveURL('/settings/password');
+  await expect(page.getByLabel('Old password')).toBeVisible();
+  await expect(page.getByLabel('Repeat new password')).toBeDisabled();
+  expect(currentUserRequests).toBe(1);
+  await expect(page.getByText('Failed to load profile')).toHaveCount(0);
+});

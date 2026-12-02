@@ -98,3 +98,41 @@ for (const status of [401, 500]) {
     await expect(page.getByLabel('First name')).toHaveCount(0);
   });
 }
+
+test('waits for a fresh profile and synchronizes the form and header', async ({
+  page,
+  request,
+}) => {
+  const user = { ...mockUser, login: 'freshProfileLogin', email: 'fresh-profile@email.email' };
+  await request.post('http://localhost:3000/auth/signup', { data: user });
+  await page.context().request.post('http://localhost:3000/auth/signin', {
+    data: { login: user.login, password: user.password },
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: `Avatar ${user.first_name}` })).toBeVisible();
+
+  let releaseProfile!: () => void;
+  const profileReleased = new Promise<void>((resolve) => (releaseProfile = resolve));
+  let markRequested!: () => void;
+  const profileRequested = new Promise<void>((resolve) => (markRequested = resolve));
+  await page.route('**/auth/user', async (route) => {
+    const response = await route.fetch();
+    const currentUser = await response.json();
+    markRequested();
+    await profileReleased;
+    await route.fulfill({
+      response,
+      json: { ...currentUser, first_name: 'FreshFirstName', display_name: 'FreshDisplayName' },
+    });
+  });
+  await page.getByRole('button', { name: `Avatar ${user.first_name}` }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await profileRequested;
+  await expect(page.getByLabel('First name')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+  releaseProfile();
+  await expect(page).toHaveURL('/settings/profile');
+  await expect(page.getByLabel('First name')).toHaveValue('FreshFirstName');
+  await expect(page.getByLabel('Display name')).toHaveValue('FreshDisplayName');
+  await expect(page.getByRole('button', { name: 'Avatar FreshDisplayName' })).toBeVisible();
+});

@@ -1,5 +1,6 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { inputBinding } from '@angular/core';
-import { fireEvent, render, screen } from '@testing-library/angular/zoneless';
+import { render, screen } from '@testing-library/angular/zoneless';
 import { userEvent } from '@testing-library/user-event';
 import { of } from 'rxjs';
 
@@ -9,7 +10,7 @@ import { USER_GATEWAY } from '../../data/user-gateway';
 
 import { SettingsProfilePage } from './settings-profile-page';
 
-import { UserMocks } from '@domains/users/testing';
+import { ChangeAvatarFormHarness, UserMocks } from '@domains/users/testing';
 import { NOTIFIER } from '@shared/notifications';
 import { NotificationMocks } from '@shared/notifications/testing';
 
@@ -48,7 +49,7 @@ describe('SettingsProfilePage', () => {
     authGateway.currentSession.mockReturnValue(of(UserMocks.authenticatedSession()));
     const userGateway = UserMocks.userGateway();
     userGateway.changeAvatar.mockReturnValue(of({ user: UserMocks.currentUser() }));
-    const { fixture, container } = await render(SettingsProfilePage, {
+    const { fixture } = await render(SettingsProfilePage, {
       bindings: [inputBinding('currentUser', () => UserMocks.currentUser())],
       providers: [
         { provide: AUTH_GATEWAY, useValue: authGateway },
@@ -60,9 +61,9 @@ describe('SettingsProfilePage', () => {
     });
     const page = fixture.componentInstance;
     expect(page.hasUnsavedChanges()).toBe(false);
-    fireEvent.change(container.querySelector('input[type=file]')!, {
-      target: { files: [new File(['image'], 'avatar.png', { type: 'image/png' })] },
-    });
+    const avatarForm =
+      await TestbedHarnessEnvironment.loader(fixture).getHarness(ChangeAvatarFormHarness);
+    await avatarForm.upload(new File(['image'], 'avatar.png', { type: 'image/png' }));
     expect(page.hasUnsavedChanges()).toBe(true);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Change avatar' }));
     expect(page.hasUnsavedChanges()).toBe(false);
