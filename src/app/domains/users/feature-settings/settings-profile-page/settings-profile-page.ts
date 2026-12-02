@@ -1,18 +1,28 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { DynamicDialogRef } from 'primeng/dynamicdialog';
+import { Component, computed, input, viewChild } from '@angular/core';
 
 import { CurrentUser } from '../../data/current-user';
 import { UpdateProfileInput } from '../../data/user-gateway';
 import { ChangeAvatarForm } from '../change-avatar-form/change-avatar-form';
 import { UpdateProfileForm } from '../update-profile-form/update-profile-form';
 
+import { HasUnsavedChanges } from '@core/routing/has-unsaved-changes';
+
 @Component({
-  selector: 'app-update-profile-modal-content',
+  selector: 'app-settings-profile-page',
   imports: [ChangeAvatarForm, UpdateProfileForm],
-  templateUrl: './update-profile-modal-content.html',
-  styleUrl: './update-profile-modal-content.scss',
+  templateUrl: './settings-profile-page.html',
+  styleUrl: './settings-profile-page.scss',
 })
-export class UpdateProfileModalContent {
+export class SettingsProfilePage implements HasUnsavedChanges {
+  private readonly _profileForm = viewChild(UpdateProfileForm);
+  private readonly _avatarForm = viewChild(ChangeAvatarForm);
+
+  readonly hasUnsavedChanges = computed(
+    () =>
+      (this._profileForm()?.updateProfileForm().dirty() ?? false) ||
+      (this._avatarForm()?.hasSelectedFile() ?? false),
+  );
+
   readonly currentUser = input.required<CurrentUser>();
 
   protected readonly profile = computed<UpdateProfileInput>(() => {
@@ -27,10 +37,4 @@ export class UpdateProfileModalContent {
       phone,
     };
   });
-
-  private readonly _dialogRef = inject(DynamicDialogRef);
-
-  protected closeModal(): void {
-    this._dialogRef.close();
-  }
 }

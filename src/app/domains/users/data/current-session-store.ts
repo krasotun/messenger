@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { catchError, EMPTY, filter, map, Observable, switchMap, tap, throwError } from 'rxjs';
+import { catchError, EMPTY, map, Observable, switchMap, tap, throwError } from 'rxjs';
 
 import { AUTH_GATEWAY, CurrentSessionResult, SignInInput, SignUpInput } from './auth-gateway';
 import { CurrentSessionStatus } from './current-session-status';
@@ -14,11 +14,6 @@ import {
 import { ApplicationError } from '@shared/errors';
 import { NOTIFIER } from '@shared/notifications';
 import { FormSubmitFlowState } from '@shared/submit-flow';
-
-type AuthenticatedSession = Extract<
-  CurrentSessionResult,
-  { status: CurrentSessionStatus.Authenticated }
->;
 
 type CurrentSessionState =
   | { status: CurrentSessionStatus.Unknown }
@@ -133,19 +128,14 @@ export class CurrentSessionStore {
     });
   }
 
-  // Ответ пишется прямо в состояние, а не через updateCurrentUser: тот бросает
-  // без признанной сессии, и catchError спрятал бы исключение под ошибку
-  // загрузки профиля.
-  refreshCurrentUser(): Observable<CurrentUser> {
+  refreshCurrentUser(): Observable<CurrentUser | null> {
     return this._authGateway.currentSession().pipe(
-      filter(
-        (result): result is AuthenticatedSession =>
-          result.status === CurrentSessionStatus.Authenticated,
-      ),
       tap((result) => {
-        this._state.set(result);
+        if (result.status === CurrentSessionStatus.Authenticated) {
+          this._state.set(result);
+        }
       }),
-      map(({ user }) => user),
+      map((result) => (result.status === CurrentSessionStatus.Authenticated ? result.user : null)),
       catchError(({ message }: ApplicationError) => {
         this._notifier.error('Failed to load profile', message);
 

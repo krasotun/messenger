@@ -310,7 +310,7 @@ describe('CurrentSessionStore', () => {
       });
 
       it('should emit the current user', () => {
-        let received: CurrentUser | undefined;
+        let received: CurrentUser | null | undefined;
 
         store.refreshCurrentUser().subscribe((currentUser) => {
           received = currentUser;
@@ -331,15 +331,23 @@ describe('CurrentSessionStore', () => {
         expect(notifierMock.success).not.toHaveBeenCalled();
       });
 
-      it('should complete without a value', () => {
-        let values: CurrentUser[] | undefined;
+      it('should keep the current session unchanged', () => {
+        authGatewayMock.currentSession.mockReturnValueOnce(of(UserMocks.authenticatedSession()));
+        store.restoreCurrentSession().subscribe();
+        store.refreshCurrentUser().subscribe();
+        expect(store.status()).toBe(CurrentSessionStatus.Authenticated);
+        expect(store.currentUser()).toEqual(UserMocks.currentUser());
+      });
+
+      it('should emit null', () => {
+        let values: (CurrentUser | null)[] | undefined;
 
         store
           .refreshCurrentUser()
           .pipe(toArray())
           .subscribe((v) => (values = v));
 
-        expect(values).toEqual([]);
+        expect(values).toEqual([null]);
       });
     });
 
@@ -357,7 +365,7 @@ describe('CurrentSessionStore', () => {
       });
 
       it('should complete without a value', () => {
-        let values: CurrentUser[] | undefined;
+        let values: (CurrentUser | null)[] | undefined;
 
         store
           .refreshCurrentUser()

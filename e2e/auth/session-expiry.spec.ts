@@ -24,12 +24,12 @@ test('signs the user out and closes the profile form when the session expires on
   await page.goto('/');
 
   await page.getByRole('button', { name: `Avatar ${mockUser.first_name}` }).click();
-  await page.getByRole('menuitem', { name: 'Edit profile' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
 
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByLabel('First name')).toBeVisible();
 
   // Бэкенд перестал признавать сессию уже после открытия формы: 401 приходит
-  // только на сохранение, а не на загрузку профиля перед модалкой.
+  // только на сохранение, а не на загрузку профиля перед страницей.
   await page.route('**/user/profile', (route) => {
     if (route.request().method() !== 'PUT') {
       return route.fallback();
@@ -46,4 +46,5 @@ test('signs the user out and closes the profile form when the session expires on
 
   await expect(page).toHaveURL('/sign-in');
   await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('Unsaved changes', { exact: true })).toHaveCount(0);
 });

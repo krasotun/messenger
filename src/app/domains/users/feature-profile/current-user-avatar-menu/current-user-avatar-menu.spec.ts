@@ -4,9 +4,9 @@ import { provideRouter, Router } from '@angular/router';
 import { render, screen, waitFor, within } from '@testing-library/angular/zoneless';
 import { userEvent, UserEvent } from '@testing-library/user-event';
 import { DialogService } from 'primeng/dynamicdialog';
-import { of, Subject, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
-import { AUTH_GATEWAY, CurrentSessionResult } from '../../data/auth-gateway';
+import { AUTH_GATEWAY } from '../../data/auth-gateway';
 import { CurrentSessionStore } from '../../data/current-session-store';
 import { USER_GATEWAY } from '../../data/user-gateway';
 
@@ -19,11 +19,6 @@ import { NotificationMocks } from '@shared/notifications/testing';
 const currentUserMock = UserMocks.currentUser({
   avatar: 'http://avatar.mock',
   displayName: 'displayName',
-});
-
-const refreshedUserMock = UserMocks.currentUser({
-  ...currentUserMock,
-  firstName: 'Refreshed',
 });
 
 const avatarLabel = `Avatar ${currentUserMock.displayName}`;
@@ -65,7 +60,10 @@ describe('CurrentUserAvatarMenu', () => {
         { provide: AUTH_GATEWAY, useValue: authGatewayMock },
         { provide: USER_GATEWAY, useValue: UserMocks.userGateway() },
         { provide: NOTIFIER, useValue: NotificationMocks.notifier() },
-        provideRouter([{ path: 'sign-in', component: SignInPageStub }]),
+        provideRouter([
+          { path: 'sign-in', component: SignInPageStub },
+          { path: 'settings', component: SignInPageStub },
+        ]),
         DialogService,
       ],
       configureTestBed: (testBed) => {
@@ -98,16 +96,16 @@ describe('CurrentUserAvatarMenu', () => {
   });
 
   describe('menu', () => {
-    it('shows the three actions when the avatar is clicked', async () => {
+    it('shows settings and logout when the avatar is clicked', async () => {
       await openMenu();
 
-      expect(await screen.findByRole('menuitem', { name: 'Edit profile' })).toBeInTheDocument();
-      expect(screen.getByRole('menuitem', { name: 'Change password' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
       expect(screen.getByRole('menuitem', { name: 'Logout' })).toBeInTheDocument();
+      expect(screen.getAllByRole('menuitem')).toHaveLength(2);
     });
 
     it('closes the menu when an action is chosen', async () => {
-      await clickMenuAction('Change password');
+      await clickMenuAction('Settings');
 
       expect(screen.queryByRole('menuitem', { name: 'Logout' })).not.toBeInTheDocument();
     });
@@ -144,67 +142,11 @@ describe('CurrentUserAvatarMenu', () => {
     expect(TestBed.inject(Router).url).toBe('/sign-in');
   });
 
-  describe('edit profile', () => {
-    const queryEditProfileDialog = (): HTMLElement | null =>
-      screen.queryByRole('dialog', { name: 'Edit profile' });
-
-    it('closes the menu immediately, before the current user answer', async () => {
-      authGatewayMock.currentSession.mockReturnValue(new Subject<CurrentSessionResult>());
-
-      await clickMenuAction('Edit profile');
-
-      expect(screen.queryByRole('menuitem', { name: 'Edit profile' })).not.toBeInTheDocument();
-    });
-
-    it('does not open the dialog before the current user answer', async () => {
-      authGatewayMock.currentSession.mockReturnValue(new Subject<CurrentSessionResult>());
-
-      await clickMenuAction('Edit profile');
-
-      expect(queryEditProfileDialog()).not.toBeInTheDocument();
-    });
-
-    it('opens the update profile dialog with the refreshed user after the answer', async () => {
-      authGatewayMock.currentSession.mockReturnValue(
-        of(UserMocks.authenticatedSession(refreshedUserMock)),
-      );
-
-      await clickMenuAction('Edit profile');
-
-      const dialog = await screen.findByRole('dialog', { name: 'Edit profile' });
-
-      expect(within(dialog).getByLabelText('First name')).toHaveValue('Refreshed');
-    });
-
-    it('does not open the dialog when the request completes without a value', async () => {
-      authGatewayMock.currentSession.mockReturnValue(of(UserMocks.anonymousSession()));
-
-      await clickMenuAction('Edit profile');
-
-      expect(queryEditProfileDialog()).not.toBeInTheDocument();
-    });
-  });
-
-  describe('change password', () => {
-    it('opens the change password dialog when Change password is clicked', async () => {
-      await clickMenuAction('Change password');
-
-      const dialog = await screen.findByRole('dialog', { name: 'Change password' });
-
-      expect(within(dialog).getByLabelText('Old password')).toBeInTheDocument();
-    });
-
-    it('closes the menu when Change password is clicked', async () => {
-      await clickMenuAction('Change password');
-
-      expect(screen.queryByRole('menuitem', { name: 'Change password' })).not.toBeInTheDocument();
-    });
-
-    it('does not request the current user when Change password is clicked', async () => {
+  describe('settings', () => {
+    it('navigates to settings without requesting the current user', async () => {
       authGatewayMock.currentSession.mockClear();
-
-      await clickMenuAction('Change password');
-
+      await clickMenuAction('Settings');
+      expect(TestBed.inject(Router).url).toBe('/settings');
       expect(authGatewayMock.currentSession).not.toHaveBeenCalled();
     });
   });

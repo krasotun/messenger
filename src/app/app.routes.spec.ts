@@ -3,10 +3,10 @@ import { ActivatedRouteSnapshot, provideRouter, Route, Router, Routes } from '@a
 
 import { routes } from './app.routes';
 
-// Гварды при разборе матчинга не нужны, а с ними промах по роуту превращается в
+// Гварды и resolver при разборе матчинга не нужны, а с ними промах по роуту превращается в
 // редирект: перепутанный порядок роутов вешает навигацию вместо падения теста.
 const withoutGuards = (routeList: Routes): Routes =>
-  routeList.map(({ canActivate: _canActivate, children, ...route }: Route) => ({
+  routeList.map(({ canActivate: _canActivate, resolve: _resolve, children, ...route }: Route) => ({
     ...route,
     ...(children ? { children: withoutGuards(children) } : {}),
   }));
@@ -47,6 +47,11 @@ describe('routes', () => {
 
   it('should match chat list on the main page', async () => {
     await expect(matchedPathsFor('/')).resolves.toEqual(['', '']);
+  });
+
+  it('redirects settings to the profile tab', async () => {
+    await expect(matchedPathsFor('/settings')).resolves.toEqual(['', 'settings', 'profile']);
+    expect(router.url).toBe('/settings/profile');
   });
 
   it('should match selected chat', async () => {

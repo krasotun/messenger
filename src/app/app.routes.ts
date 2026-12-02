@@ -1,7 +1,9 @@
 import { Routes } from '@angular/router';
 
 import { authenticatedOnlyGuard } from '@core/routing/authenticated-only.guard';
+import { currentUserResolver } from '@core/routing/current-user.resolver';
 import { guestOnlyGuard } from '@core/routing/guest-only.guard';
+import { unsavedChangesGuard } from '@core/routing/unsaved-changes.guard';
 
 export const routes: Routes = [
   {
@@ -24,6 +26,33 @@ export const routes: Routes = [
         (m) => m.AuthenticatedShell,
       ),
     children: [
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('@domains/users/feature-settings/settings-page/settings-page').then(
+            (m) => m.SettingsPage,
+          ),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'profile' },
+          {
+            path: 'profile',
+            canDeactivate: [unsavedChangesGuard],
+            resolve: { currentUser: currentUserResolver },
+            loadComponent: () =>
+              import('@domains/users/feature-settings/settings-profile-page/settings-profile-page').then(
+                (m) => m.SettingsProfilePage,
+              ),
+          },
+          {
+            path: 'password',
+            canDeactivate: [unsavedChangesGuard],
+            loadComponent: () =>
+              import('@domains/users/feature-settings/settings-password-page/settings-password-page').then(
+                (m) => m.SettingsPasswordPage,
+              ),
+          },
+        ],
+      },
       {
         path: '',
         loadComponent: () => import('./pages/chats-page/chats-page').then((m) => m.ChatsPage),
