@@ -4,6 +4,13 @@ import { authenticatedOnlyGuard } from '@core/routing/authenticated-only.guard';
 import { guestOnlyGuard } from '@core/routing/guest-only.guard';
 
 export const routes: Routes = [
+  // ПРОТОТИП страницы Настроек: три раскладки, ?variant=A|B|C. Удаляется
+  // после выбора варианта.
+  {
+    path: 'prototype/settings',
+    loadComponent: () =>
+      import('./pages/settings-prototype/settings-prototype').then((m) => m.SettingsPrototype),
+  },
   {
     path: 'sign-in',
     canActivate: [guestOnlyGuard],

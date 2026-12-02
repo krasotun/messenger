@@ -1,0 +1,360 @@
+<div class="prototype-header">
+  <img
+    class="prototype-header__logo"
+    src="static/images/logo-m.svg"
+    alt="Messenger"
+    width="32"
+    height="32"
+  />
+  <app-avatar label="Avatar Marat" name="Marat" size="sm" />
+</div>
+
+<div class="prototype-body">
+  @switch (variant()) {
+  <!--
+      Вариант A: горизонтальные вкладки сверху, узкая колонка по центру.
+      Аватар живет внутри вкладки Profile над полями.
+    -->
+  @case ('A') {
+  <div class="settings-page settings-page_a">
+    <div class="settings-page__heading">
+      <h1 class="settings-page__title">Settings</h1>
+      <p class="settings-page__subtitle">Manage your profile, avatar and password</p>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button
+        class="tabs__tab"
+        [class.tabs__tab_active]="tab() === 'profile'"
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === 'profile'"
+        (click)="tab.set('profile')"
+      >
+        Profile
+      </button>
+      <button
+        class="tabs__tab"
+        [class.tabs__tab_active]="tab() === 'password'"
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === 'password'"
+        (click)="tab.set('password')"
+      >
+        Password
+      </button>
+    </div>
+
+    @if (tab() === 'profile') {
+    <section class="card">
+      <div class="avatar-row">
+        <app-avatar label="Avatar Marat" name="Marat" size="lg" />
+
+        <div class="avatar-row__text">
+          <div class="avatar-row__title">Avatar</div>
+          <div class="avatar-row__hint">JPEG, PNG, GIF or WebP</div>
+        </div>
+
+        <label class="file-button">
+          Choose file
+          <input class="file-button__input" type="file" />
+        </label>
+      </div>
+
+      <div class="fields">
+        <label class="field">
+          <span class="field__label">First name</span>
+          <input class="field__input" pInputText value="Marat" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Second name</span>
+          <input class="field__input" pInputText value="Ibragimov" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Display name</span>
+          <input class="field__input" pInputText placeholder="Not set" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Login</span>
+          <input class="field__input" pInputText value="marat" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Email</span>
+          <input class="field__input" pInputText type="email" value="marat@example.com" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Mobile phone</span>
+          <input class="field__input" pInputText value="+7 999 123-45-67" />
+        </label>
+      </div>
+
+      <div class="card__actions">
+        <button pButton type="button">Save</button>
+      </div>
+    </section>
+    } @else {
+    <section class="card">
+      <div class="fields">
+        <label class="field">
+          <span class="field__label">Old password</span>
+          <input class="field__input" pInputText type="password" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">New password</span>
+          <input class="field__input" pInputText type="password" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Repeat new password</span>
+          <input class="field__input" pInputText type="password" />
+        </label>
+      </div>
+
+      <div class="card__actions">
+        <button pButton type="button">Save</button>
+      </div>
+    </section>
+    }
+  </div>
+  }
+
+  <!--
+      Вариант B: вертикальное меню слева, широкий контент справа.
+      Поля профиля в две колонки.
+    -->
+  @case ('B') {
+  <div class="settings-page settings-page_b">
+    <div class="settings-page__heading">
+      <h1 class="settings-page__title">Settings</h1>
+      <p class="settings-page__subtitle">Manage your profile, avatar and password</p>
+    </div>
+
+    <div class="settings-layout">
+      <aside class="side-nav">
+        <button
+          class="side-nav__item"
+          [class.side-nav__item_active]="tab() === 'profile'"
+          type="button"
+          (click)="tab.set('profile')"
+        >
+          Profile
+        </button>
+        <button
+          class="side-nav__item"
+          [class.side-nav__item_active]="tab() === 'password'"
+          type="button"
+          (click)="tab.set('password')"
+        >
+          Password
+        </button>
+      </aside>
+
+      @if (tab() === 'profile') {
+      <section class="card">
+        <h2 class="section-title">Profile</h2>
+
+        <div class="avatar-row">
+          <app-avatar label="Avatar Marat" name="Marat" size="lg" />
+
+          <div class="avatar-row__text">
+            <div class="avatar-row__title">Avatar</div>
+            <div class="avatar-row__hint">JPEG, PNG, GIF or WebP</div>
+          </div>
+
+          <label class="file-button">
+            Choose file
+            <input class="file-button__input" type="file" />
+          </label>
+        </div>
+
+        <div class="fields fields_two-columns">
+          <label class="field">
+            <span class="field__label">First name</span>
+            <input class="field__input" pInputText value="Marat" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Second name</span>
+            <input class="field__input" pInputText value="Ibragimov" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Display name</span>
+            <input class="field__input" pInputText placeholder="Not set" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Login</span>
+            <input class="field__input" pInputText value="marat" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Email</span>
+            <input class="field__input" pInputText type="email" value="marat@example.com" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Mobile phone</span>
+            <input class="field__input" pInputText value="+7 999 123-45-67" />
+          </label>
+        </div>
+
+        <div class="card__actions">
+          <button pButton type="button">Save</button>
+        </div>
+      </section>
+      } @else {
+      <section class="card">
+        <h2 class="section-title">Password</h2>
+
+        <div class="fields fields_two-columns">
+          <label class="field field_wide">
+            <span class="field__label">Old password</span>
+            <input class="field__input" pInputText type="password" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">New password</span>
+            <input class="field__input" pInputText type="password" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Repeat new password</span>
+            <input class="field__input" pInputText type="password" />
+          </label>
+        </div>
+
+        <div class="card__actions">
+          <button pButton type="button">Save</button>
+        </div>
+      </section>
+      }
+    </div>
+  </div>
+  }
+
+  <!--
+      Вариант C: одна страница без вкладок, секции друг под другом,
+      липкая навигация по секциям справа. У каждой секции своя кнопка Save.
+    -->
+  @case ('C') {
+  <div class="settings-page settings-page_c">
+    <div class="settings-page__heading">
+      <h1 class="settings-page__title">Settings</h1>
+      <p class="settings-page__subtitle">Manage your profile, avatar and password</p>
+    </div>
+
+    <div class="settings-layout settings-layout_c">
+      <main class="sections">
+        <section class="card section" id="profile">
+          <h2 class="section-title">Profile</h2>
+
+          <div class="fields fields_two-columns">
+            <label class="field">
+              <span class="field__label">First name</span>
+              <input class="field__input" pInputText value="Marat" />
+            </label>
+
+            <label class="field">
+              <span class="field__label">Second name</span>
+              <input class="field__input" pInputText value="Ibragimov" />
+            </label>
+
+            <label class="field">
+              <span class="field__label">Display name</span>
+              <input class="field__input" pInputText placeholder="Not set" />
+            </label>
+
+            <label class="field">
+              <span class="field__label">Login</span>
+              <input class="field__input" pInputText value="marat" />
+            </label>
+
+            <label class="field">
+              <span class="field__label">Email</span>
+              <input class="field__input" pInputText type="email" value="marat@example.com" />
+            </label>
+
+            <label class="field">
+              <span class="field__label">Mobile phone</span>
+              <input class="field__input" pInputText value="+7 999 123-45-67" />
+            </label>
+          </div>
+
+          <div class="card__actions">
+            <button pButton type="button">Save profile</button>
+          </div>
+        </section>
+
+        <section class="card section" id="avatar">
+          <h2 class="section-title">Avatar</h2>
+
+          <div class="avatar-row avatar-row_last">
+            <app-avatar label="Avatar Marat" name="Marat" size="lg" />
+
+            <div class="avatar-row__text">
+              <div class="avatar-row__title">Current avatar</div>
+              <div class="avatar-row__hint">JPEG, PNG, GIF or WebP</div>
+            </div>
+
+            <label class="file-button">
+              Choose file
+              <input class="file-button__input" type="file" />
+            </label>
+          </div>
+
+          <div class="card__actions">
+            <button pButton type="button">Save avatar</button>
+          </div>
+        </section>
+
+        <section class="card section" id="password">
+          <h2 class="section-title">Password</h2>
+
+          <div class="fields">
+            <label class="field">
+              <span class="field__label">Old password</span>
+              <input class="field__input" pInputText type="password" />
+            </label>
+
+            <label class="field">
+              <span class="field__label">New password</span>
+              <input class="field__input" pInputText type="password" />
+            </label>
+
+            <label class="field">
+              <span class="field__label">Repeat new password</span>
+              <input class="field__input" pInputText type="password" />
+            </label>
+          </div>
+
+          <div class="card__actions">
+            <button pButton type="button">Save password</button>
+          </div>
+        </section>
+      </main>
+
+      <nav class="rail" aria-label="Settings sections">
+        <div class="rail__title">On this page</div>
+        <a href="#profile">Profile</a>
+        <a href="#avatar">Avatar</a>
+        <a href="#password">Password</a>
+      </nav>
+    </div>
+  </div>
+  } }
+</div>
+
+@if (isDevMode()) {
+<div class="prototype-switcher" role="group" aria-label="Prototype variant">
+  <button type="button" aria-label="Previous variant" (click)="showPreviousVariant()">‹</button>
+  <span class="prototype-switcher__label">{{ variant() }} ({{ variantName() }})</span>
+  <button type="button" aria-label="Next variant" (click)="showNextVariant()">›</button>
+</div>
+}
