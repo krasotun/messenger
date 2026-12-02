@@ -15,8 +15,8 @@ const cases = [
   ['const title = "\u0420\u0443\u0441\u0441\u043a\u0438\u0439";', true],
 ];
 
-for (const [code, restricted] of cases) {
-  test(`component spec restrictions: case ${cases.findIndex((entry) => entry[0] === code) + 1}`, async () => {
+for (const [index, [code, restricted]] of cases.entries()) {
+  test(`component spec restrictions: case ${index + 1}`, async () => {
     const [result] = await eslint.lintText(code, { filePath: 'src/test-guardrails.spec.ts' });
     assert.equal(
       result.messages.some(({ ruleId }) => ruleId === 'no-restricted-syntax'),
