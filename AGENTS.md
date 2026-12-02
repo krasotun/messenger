@@ -48,14 +48,14 @@
 его теле. Реализация не опережает спецификацию: поведение, не описанное в
 issue, сначала описываешь в нем, потом кодишь.
 
-Конвейер: `grill-with-docs` → `to-spec` → `to-tickets` → `implement` →
-`code-review` → `retro`. Запускает человек: в Claude Code - `/<имя>`, в Kimi
-Code - `/skill:<имя>`. Внутри `implement` агент сам вызывает `tdd` и
+Конвейер: `grill-with-docs` → `to-spec` → `to-tickets` → `implement-spec` →
+`retro`. Запускает человек: в Claude Code - `/<имя>`, в Kimi Code -
+`/skill:<имя>`. Внутри `implement-spec` агент сам вызывает `tdd` и
 `code-review`. Скиллы вне конвейера - по явному запросу; исключения:
 `domain-modeling` при правке словаря и ADR, `grilling` на развилках. При
 расхождении скилла с этим файлом приоритет у файла.
 
-Тикет доводишь до ревью по `docs/github-workflow.md`. Без issue обходятся
+Спеку доводишь до ревью по `docs/github-workflow.md`. Без issue обходятся
 только правки, не меняющие поведение.
 
 ## Источники
