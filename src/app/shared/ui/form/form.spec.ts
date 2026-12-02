@@ -123,6 +123,7 @@ describe('Form', () => {
 
   // Кнопка у невалидной формы выключена: событие отправки идет напрямую.
   it('should not reach the caller when an invalid form is submitted', () => {
+    // eslint-disable-next-line no-restricted-syntax -- Отправка формы при выключенной кнопке не имеет пользовательского пути.
     fireEvent.submit(container.querySelector('form') as HTMLFormElement);
 
     expect(host.submitted).not.toHaveBeenCalled();

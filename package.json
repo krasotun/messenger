@@ -10,11 +10,12 @@
     "test": "ng test",
     "test:ci": "ng test --watch=false",
     "test:coverage": "ng test --coverage --watch=false",
-    "lint": "ng lint",
+    "lint": "ng lint && node --test scripts/test-eslint-guardrails.cjs",
     "lint:fix": "ng lint --fix",
     "e2e": "playwright test --grep-invert @visual",
     "e2e:visual": "playwright test --grep @visual",
-    "prepare": "husky"
+    "prepare": "husky",
+    "e2e:visual:update": "node scripts/update-visual-snapshots.cjs"
   },
   "prettier": {
     "semi": true,

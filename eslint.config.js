@@ -48,6 +48,20 @@ const applicationRestrictedPatterns = [
   },
 ];
 
+const sourceSyntaxRestrictions = [
+  'error',
+  {
+    // Комментарии узлом литерала не являются, поэтому под селектор не
+    // попадают: объяснения для разработчика остаются русскими.
+    selector: 'Literal[value=/[\\p{Script=Cyrillic}]/u]',
+    message: 'User-facing text must be written in English.',
+  },
+  {
+    selector: 'TemplateElement[value.raw=/[\\p{Script=Cyrillic}]/u]',
+    message: 'User-facing text must be written in English.',
+  },
+];
+
 module.exports = defineConfig([
   {
     ignores: ['dist/**'],
@@ -117,24 +131,32 @@ module.exports = defineConfig([
       'prettier/prettier': 'error',
       'import/no-unresolved': 'error',
       'import/no-duplicates': 'error',
-      'no-restricted-syntax': [
-        'error',
-        {
-          // Комментарии узлом литерала не являются, поэтому под селектор не
-          // попадают: объяснения для разработчика остаются русскими.
-          selector: 'Literal[value=/[\\p{Script=Cyrillic}]/u]',
-          message: 'User-facing text must be written in English.',
-        },
-        {
-          selector: 'TemplateElement[value.raw=/[\\p{Script=Cyrillic}]/u]',
-          message: 'User-facing text must be written in English.',
-        },
-      ],
+      'no-restricted-syntax': sourceSyntaxRestrictions,
       'import/order': [
         'error',
         {
           'newlines-between': 'always',
           alphabetize: { order: 'asc', caseInsensitive: true },
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        ...sourceSyntaxRestrictions,
+        {
+          selector:
+            'CallExpression[callee.type="MemberExpression"]:matches([callee.property.name=/^querySelector(All)?$/], [callee.property.value=/^querySelector(All)?$/])',
+          message:
+            'Use accessible queries or a component harness. For a DOM contract, add a local ESLint exception explaining why.',
+        },
+        {
+          selector:
+            'CallExpression[callee.object.name="fireEvent"]:not([callee.property.name="submit"]):not([callee.property.name="error"])',
+          message:
+            'Use userEvent for user actions. For an event without a user path, add a local ESLint exception explaining why.',
         },
       ],
     },

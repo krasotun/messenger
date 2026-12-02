@@ -26,5 +26,8 @@ test('current user menu @visual', async ({ page, request }) => {
   await expect(page.getByRole('menuitem')).toHaveCount(2);
   await expect(page.getByRole('menuitem', { name: 'Logout' })).toBeVisible();
 
+  await expect(page.getByRole('menu')).toHaveScreenshot('settings-menu-detail.png', {
+    maxDiffPixels: 0,
+  });
   await expect(page).toHaveScreenshot('settings-user-menu.png', { maxDiffPixels: 2000 });
 });

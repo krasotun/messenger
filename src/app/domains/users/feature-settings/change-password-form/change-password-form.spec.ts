@@ -81,6 +81,7 @@ describe('ChangePasswordForm', () => {
     it('should not call changePassword', async () => {
       const { container } = await renderForm();
 
+      // eslint-disable-next-line no-restricted-syntax -- Отправка формы при выключенной кнопке не имеет пользовательского пути.
       fireEvent.submit(container.querySelector('form') as HTMLFormElement);
 
       expect(userGatewayMock.changePassword).not.toHaveBeenCalled();
@@ -93,6 +94,7 @@ describe('ChangePasswordForm', () => {
 
       await fillForm('oldPassword', 'newPassword', 'otherPassword');
 
+      // eslint-disable-next-line no-restricted-syntax -- Отправка формы при выключенной кнопке не имеет пользовательского пути.
       fireEvent.submit(container.querySelector('form') as HTMLFormElement);
 
       expect(userGatewayMock.changePassword).not.toHaveBeenCalled();
@@ -218,6 +220,7 @@ describe('ChangePasswordForm', () => {
     it('should not render a submit error in the form', async () => {
       const { container } = await renderForm();
 
+      // eslint-disable-next-line no-restricted-syntax -- Проверяется отсутствие контейнера ошибки без доступной роли.
       expect(container.querySelector('.change-password-form__error')).toBeNull();
     });
   });

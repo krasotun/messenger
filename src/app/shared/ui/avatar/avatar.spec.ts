@@ -81,6 +81,7 @@ describe('Avatar', () => {
     });
 
     it('applies selected predefined size', async () => {
+      // eslint-disable-next-line no-restricted-syntax -- Класс корня аватара является проверяемым DOM-контрактом.
       const getAvatarRoot = (): Element | null => container.querySelector('.avatar');
 
       expect(getAvatarRoot()).toHaveClass('avatar_md');
