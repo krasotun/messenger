@@ -135,6 +135,7 @@ describe('AddChatUserPanel', () => {
 
       await search('jane');
 
+      // eslint-disable-next-line no-restricted-syntax -- Проверяется отсутствие контейнера ошибки без доступной роли.
       expect(fixture.nativeElement.querySelector('.add-chat-user-panel__error')).toBeNull();
       expect(screen.getByText('Janie')).toBeInTheDocument();
     });

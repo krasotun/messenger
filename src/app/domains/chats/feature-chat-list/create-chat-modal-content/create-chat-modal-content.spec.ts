@@ -99,6 +99,7 @@ describe('CreateChatModalContent', () => {
       await renderHost();
       await openDialog();
 
+      // eslint-disable-next-line no-restricted-syntax -- Отправка формы при выключенной кнопке не имеет пользовательского пути.
       fireEvent.submit(getDialog().querySelector('form') as HTMLFormElement);
 
       expect(chatGatewayMock.createChat).not.toHaveBeenCalled();
@@ -122,12 +123,14 @@ describe('CreateChatModalContent', () => {
       await user.click(within(getDialog()).getByRole('button', { name: 'Create' }));
 
       expect(notifierMock.error).toHaveBeenCalledWith('Failed to create chat', 'Mock error');
+      // eslint-disable-next-line no-restricted-syntax -- Проверяется отсутствие контейнера ошибки без доступной роли.
       expect(getDialog().querySelector('.create-chat-form__error')).toBeNull();
 
       await closeDialog(failedDialogRef);
       await openDialog();
 
       expect(within(getDialog()).getByLabelText('Title')).toHaveValue('');
+      // eslint-disable-next-line no-restricted-syntax -- Проверяется отсутствие контейнера ошибки без доступной роли.
       expect(getDialog().querySelector('.create-chat-form__error')).toBeNull();
     });
 

@@ -49,6 +49,7 @@ describe('ChangeAvatarForm', () => {
 
   // Выключенная кнопка не дает отправить форму: событие идет напрямую.
   const submitForm = async (): Promise<void> => {
+    // eslint-disable-next-line no-restricted-syntax -- Отправка формы при выключенной кнопке не имеет пользовательского пути.
     fireEvent.submit(container.querySelector('form') as HTMLFormElement);
     await fixture.whenStable();
   };

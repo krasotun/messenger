@@ -5,6 +5,12 @@ on:
     branches:
       - main
   pull_request:
+  workflow_dispatch:
+    inputs:
+      update_snapshots:
+        description: Regenerate Linux visual baselines
+        type: boolean
+        default: false
 
 jobs:
   visual:
@@ -21,6 +27,15 @@ jobs:
       - run: HUSKY=0 npm ci --prefix mock-backend
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e:visual
+        if: ${{ !inputs.update_snapshots }}
+      - run: npm run e2e:visual:update
+        if: ${{ inputs.update_snapshots }}
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ inputs.update_snapshots && success() }}
+        with:
+          name: visual-baselines
+          path: e2e/**/*-snapshots/*.png
 
       - uses: actions/upload-artifact@v6
         if: always()

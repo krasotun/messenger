@@ -18,5 +18,8 @@ test('unsaved changes confirmation @visual', async ({ page, request }) => {
   await page.getByLabel('Old password', { exact: true }).fill('Password123');
   await page.getByRole('link', { name: 'Profile', exact: true }).click();
   await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveScreenshot('unsaved-changes-detail.png', {
+    maxDiffPixels: 0,
+  });
   await expect(page).toHaveScreenshot('unsaved-changes.png', { maxDiffPixels: 2000 });
 });

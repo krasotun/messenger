@@ -99,6 +99,7 @@ describe('SelectedChat', () => {
     screen.queryByRole('heading', { name: /^Members ·/ });
 
   const queryConversation = (): Nullable<HTMLElement> =>
+    // eslint-disable-next-line no-restricted-syntax -- Проверяется наличие элемента раскладки без доступной роли.
     fixture.nativeElement.querySelector('.selected-chat__conversation');
 
   const requestDeletion = async (): Promise<void> => {
@@ -271,6 +272,7 @@ describe('SelectedChat', () => {
       await requestDeletion();
       // Кнопка закрытия кита не имеет доступного имени, поэтому ищем по классу кита.
       const dialog = await screen.findByRole('alertdialog', { name: 'Delete chat' });
+      // eslint-disable-next-line no-restricted-syntax -- Кнопка закрытия кита не имеет доступного имени.
       await user.click(dialog.querySelector<HTMLElement>('.p-dialog-close-button')!);
 
       await waitFor(() =>
