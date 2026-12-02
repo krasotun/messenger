@@ -61,6 +61,12 @@ describe('ChangePasswordForm', () => {
   });
 
   describe('opened form', () => {
+    it('disables repeat until a new password is entered', async () => {
+      await renderForm();
+      expect(getRepeatField()).toBeDisabled();
+      await user.type(getNewPasswordField(), 'newPassword');
+      expect(getRepeatField()).toBeEnabled();
+    });
     it('should show three empty fields', async () => {
       await renderForm();
 
@@ -217,6 +223,15 @@ describe('ChangePasswordForm', () => {
   });
 
   describe('success state', () => {
+    it('clears all fields after success', async () => {
+      userGatewayMock.changePassword.mockReturnValue(of({ passwordChanged: true }));
+      await renderForm();
+      await fillForm('oldPassword', 'newPassword', 'newPassword');
+      await user.click(getSubmitButton());
+      expect(getOldPasswordField()).toHaveValue('');
+      expect(getNewPasswordField()).toHaveValue('');
+      expect(getRepeatField()).toHaveValue('');
+    });
     it('should emit passwordChanged when the store reports success, without a manual application tick', async () => {
       userGatewayMock.changePassword.mockReturnValue(of({ passwordChanged: true }));
       const { passwordChanged } = await renderForm();

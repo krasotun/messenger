@@ -13,7 +13,8 @@ const newPassword = 'newMockPasswo@123rd';
 
 const openChangePasswordForm = async (page: import('@playwright/test').Page) => {
   await page.getByRole('button', { name: `Avatar ${mockUser.first_name}` }).click();
-  await page.getByRole('menuitem', { name: 'Change password' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Password', exact: true }).click();
 };
 
 test('changes the password and keeps the user in the application', async ({ page, request }) => {
@@ -35,7 +36,10 @@ test('changes the password and keeps the user in the application', async ({ page
 
   await page.getByRole('button', { name: 'Save' }).click();
 
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).toHaveURL(/\/settings\/password$/);
+  await expect(page.getByRole('textbox', { name: 'Old password' })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'New password', exact: true })).toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Repeat new password' })).toHaveValue('');
 
   await expect(page.getByRole('button', { name: `Avatar ${mockUser.first_name}` })).toBeVisible();
 
@@ -71,7 +75,8 @@ test('keeps the form open with an error when the old password is wrong', async (
   await page.goto('/');
 
   await page.getByRole('button', { name: `Avatar ${rejectedUser.first_name}` }).click();
-  await page.getByRole('menuitem', { name: 'Change password' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Password', exact: true }).click();
 
   await page.getByRole('textbox', { name: 'Old password' }).fill('wrongOldPassword');
   await page.getByRole('textbox', { name: 'New password', exact: true }).fill(newPassword);
@@ -82,5 +87,6 @@ test('keeps the form open with an error when the old password is wrong', async (
   await expect(page.getByText('Failed to change password')).toBeVisible();
   await expect(page.getByText('Password is incorrect')).toBeVisible();
 
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/password$/);
+  await expect(page.getByRole('textbox', { name: 'Old password' })).toHaveValue('wrongOldPassword');
 });

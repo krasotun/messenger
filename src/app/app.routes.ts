@@ -25,6 +25,30 @@ export const routes: Routes = [
       ),
     children: [
       {
+        path: 'settings',
+        loadComponent: () =>
+          import('@domains/users/feature-settings/settings-page/settings-page').then(
+            (m) => m.SettingsPage,
+          ),
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'profile' },
+          {
+            path: 'profile',
+            loadComponent: () =>
+              import('@domains/users/feature-settings/settings-profile-page/settings-profile-page').then(
+                (m) => m.SettingsProfilePage,
+              ),
+          },
+          {
+            path: 'password',
+            loadComponent: () =>
+              import('@domains/users/feature-settings/settings-password-page/settings-password-page').then(
+                (m) => m.SettingsPasswordPage,
+              ),
+          },
+        ],
+      },
+      {
         path: '',
         loadComponent: () => import('./pages/chats-page/chats-page').then((m) => m.ChatsPage),
         children: [

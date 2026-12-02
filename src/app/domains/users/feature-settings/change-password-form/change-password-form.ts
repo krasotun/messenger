@@ -1,5 +1,6 @@
 import { Component, inject, output, signal } from '@angular/core';
-import { required } from '@angular/forms/signals';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { disabled, required } from '@angular/forms/signals';
 
 import { CurrentSessionStore } from '../../data/current-session-store';
 
@@ -33,6 +34,7 @@ export class ChangePasswordForm {
       required(path.oldPassword);
       required(path.newPassword);
       required(path.repeatNewPassword);
+      disabled(path.repeatNewPassword, ({ valueOf }) => !valueOf(path.newPassword));
       validateMatch(path.repeatNewPassword, path.newPassword);
     },
     flow: this._changePasswordFlow,
@@ -45,6 +47,12 @@ export class ChangePasswordForm {
     { label: 'Old password', type: 'password', field: this.changePasswordForm.oldPassword },
     { label: 'New password', type: 'password', field: this.changePasswordForm.newPassword },
   ];
+
+  constructor() {
+    this._changePasswordFlow.succeeded$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.changePasswordForm().reset({ oldPassword: '', newPassword: '', repeatNewPassword: '' });
+    });
+  }
 
   protected onSubmit(): void {
     const { oldPassword, newPassword } = this._changePasswordValue();

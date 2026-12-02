@@ -6,7 +6,6 @@ import { Menu } from 'primeng/menu';
 
 import { CurrentSessionStore } from '../../data/current-session-store';
 import { CurrentUser } from '../../data/current-user';
-import { ChangePasswordModalContent } from '../change-password-modal-content/change-password-modal-content';
 import { UpdateProfileModalContent } from '../update-profile-modal-content/update-profile-modal-content';
 
 import { Nullable } from '@shared/types';
@@ -32,7 +31,7 @@ export class CurrentUserAvatarMenu {
 
   protected readonly menuItems: MenuItem[] = [
     { label: 'Edit profile', command: () => this._editProfile() },
-    { label: 'Change password', command: () => this._changePassword() },
+    { label: 'Settings', routerLink: '/settings' },
     { label: 'Logout', command: () => this._logout() },
   ];
 
@@ -49,13 +48,6 @@ export class CurrentUserAvatarMenu {
         header: 'Edit profile',
         inputValues: { currentUser },
       });
-    });
-  }
-
-  private _changePassword(): void {
-    this._dialogService.open(ChangePasswordModalContent, {
-      ...DIALOG_DEFAULTS,
-      header: 'Change password',
     });
   }
 

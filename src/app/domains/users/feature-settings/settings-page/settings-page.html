@@ -1,0 +1,23 @@
+<div class="settings-page">
+  <header class="settings-page__heading">
+    <h1 class="settings-page__title">Settings</h1>
+    <p class="settings-page__subtitle">Manage your profile, avatar and password</p>
+  </header>
+  <nav class="tabs" aria-label="Settings sections">
+    <a
+      class="tabs__tab"
+      routerLink="profile"
+      routerLinkActive="tabs__tab_active"
+      ariaCurrentWhenActive="page"
+      >Profile</a
+    >
+    <a
+      class="tabs__tab"
+      routerLink="password"
+      routerLinkActive="tabs__tab_active"
+      ariaCurrentWhenActive="page"
+      >Password</a
+    >
+  </nav>
+  <router-outlet></router-outlet>
+</div>

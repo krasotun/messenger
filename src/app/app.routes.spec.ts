@@ -49,6 +49,11 @@ describe('routes', () => {
     await expect(matchedPathsFor('/')).resolves.toEqual(['', '']);
   });
 
+  it('redirects settings to the profile tab', async () => {
+    await expect(matchedPathsFor('/settings')).resolves.toEqual(['', 'settings', 'profile']);
+    expect(router.url).toBe('/settings/profile');
+  });
+
   it('should match selected chat', async () => {
     await expect(matchedPathsFor('/42')).resolves.toEqual(['', '', ':chatId']);
   });

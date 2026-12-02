@@ -65,7 +65,10 @@ describe('CurrentUserAvatarMenu', () => {
         { provide: AUTH_GATEWAY, useValue: authGatewayMock },
         { provide: USER_GATEWAY, useValue: UserMocks.userGateway() },
         { provide: NOTIFIER, useValue: NotificationMocks.notifier() },
-        provideRouter([{ path: 'sign-in', component: SignInPageStub }]),
+        provideRouter([
+          { path: 'sign-in', component: SignInPageStub },
+          { path: 'settings', component: SignInPageStub },
+        ]),
         DialogService,
       ],
       configureTestBed: (testBed) => {
@@ -102,12 +105,13 @@ describe('CurrentUserAvatarMenu', () => {
       await openMenu();
 
       expect(await screen.findByRole('menuitem', { name: 'Edit profile' })).toBeInTheDocument();
-      expect(screen.getByRole('menuitem', { name: 'Change password' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Change password' })).not.toBeInTheDocument();
       expect(screen.getByRole('menuitem', { name: 'Logout' })).toBeInTheDocument();
     });
 
     it('closes the menu when an action is chosen', async () => {
-      await clickMenuAction('Change password');
+      await clickMenuAction('Settings');
 
       expect(screen.queryByRole('menuitem', { name: 'Logout' })).not.toBeInTheDocument();
     });
@@ -185,26 +189,11 @@ describe('CurrentUserAvatarMenu', () => {
     });
   });
 
-  describe('change password', () => {
-    it('opens the change password dialog when Change password is clicked', async () => {
-      await clickMenuAction('Change password');
-
-      const dialog = await screen.findByRole('dialog', { name: 'Change password' });
-
-      expect(within(dialog).getByLabelText('Old password')).toBeInTheDocument();
-    });
-
-    it('closes the menu when Change password is clicked', async () => {
-      await clickMenuAction('Change password');
-
-      expect(screen.queryByRole('menuitem', { name: 'Change password' })).not.toBeInTheDocument();
-    });
-
-    it('does not request the current user when Change password is clicked', async () => {
+  describe('settings', () => {
+    it('navigates to settings without requesting the current user', async () => {
       authGatewayMock.currentSession.mockClear();
-
-      await clickMenuAction('Change password');
-
+      await clickMenuAction('Settings');
+      expect(TestBed.inject(Router).url).toBe('/settings');
       expect(authGatewayMock.currentSession).not.toHaveBeenCalled();
     });
   });
