@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { authenticatedOnlyGuard } from '@core/routing/authenticated-only.guard';
+import { currentUserResolver } from '@core/routing/current-user.resolver';
 import { guestOnlyGuard } from '@core/routing/guest-only.guard';
 
 export const routes: Routes = [
@@ -34,6 +35,7 @@ export const routes: Routes = [
           { path: '', pathMatch: 'full', redirectTo: 'profile' },
           {
             path: 'profile',
+            resolve: { currentUser: currentUserResolver },
             loadComponent: () =>
               import('@domains/users/feature-settings/settings-profile-page/settings-profile-page').then(
                 (m) => m.SettingsProfilePage,

@@ -1,16 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { MenuItem } from 'primeng/api';
-import { DialogService } from 'primeng/dynamicdialog';
 import { Menu } from 'primeng/menu';
 
 import { CurrentSessionStore } from '../../data/current-session-store';
 import { CurrentUser } from '../../data/current-user';
-import { UpdateProfileModalContent } from '../update-profile-modal-content/update-profile-modal-content';
 
 import { Nullable } from '@shared/types';
 import { Avatar } from '@shared/ui/avatar/avatar';
-import { DIALOG_DEFAULTS } from '@shared/ui/dialog/dialog-defaults.constants';
 
 interface CurrentUserAvatarView {
   imageUrl: Nullable<string>;
@@ -27,10 +24,8 @@ interface CurrentUserAvatarView {
 export class CurrentUserAvatarMenu {
   private readonly _currentSessionStore = inject(CurrentSessionStore);
   private readonly _router = inject(Router);
-  private readonly _dialogService = inject(DialogService);
 
   protected readonly menuItems: MenuItem[] = [
-    { label: 'Edit profile', command: () => this._editProfile() },
     { label: 'Settings', routerLink: '/settings' },
     { label: 'Logout', command: () => this._logout() },
   ];
@@ -40,16 +35,6 @@ export class CurrentUserAvatarMenu {
 
     return currentUser ? this._toAvatarView(currentUser) : null;
   });
-
-  private _editProfile(): void {
-    this._currentSessionStore.refreshCurrentUser().subscribe((currentUser) => {
-      this._dialogService.open(UpdateProfileModalContent, {
-        ...DIALOG_DEFAULTS,
-        header: 'Edit profile',
-        inputValues: { currentUser },
-      });
-    });
-  }
 
   private _logout(): void {
     this._currentSessionStore.logout().subscribe({

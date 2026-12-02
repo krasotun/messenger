@@ -1,4 +1,5 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { CurrentSessionStore } from '../../data/current-session-store';
 import { UpdateProfileInput } from '../../data/user-gateway';
@@ -53,6 +54,10 @@ export class UpdateProfileForm {
   ];
 
   constructor() {
+    this._updateProfileFlow.succeeded$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.updateProfileForm().reset(this._updateProfileValue());
+    });
+
     effect(() => {
       this._updateProfileValue.set(this.profile());
     });

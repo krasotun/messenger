@@ -36,15 +36,15 @@ const signUpAndOpenProfile = async (
   await page.goto('/');
 
   await page.getByRole('button', { name: `Avatar ${user.first_name}` }).click();
-  await page.getByRole('menuitem', { name: 'Edit profile' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
 
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page).toHaveURL('/settings/profile');
 };
 
 test('shows the new avatar without page reload', async ({ page, request }) => {
   await signUpAndOpenProfile({ page, request }, 'mockChangeAvatarLogin');
 
-  const modal = page.getByRole('dialog');
+  const modal = page.locator('app-settings-profile-page');
 
   await modal.locator('.change-avatar-form__file-input').setInputFiles(pngFile);
 
@@ -70,7 +70,7 @@ test('shows the new avatar without page reload', async ({ page, request }) => {
 test('does not send an unsupported file format', async ({ page, request }) => {
   await signUpAndOpenProfile({ page, request }, 'mockUnsupportedAvatarLogin');
 
-  const modal = page.getByRole('dialog');
+  const modal = page.locator('app-settings-profile-page');
 
   const avatarRequests: string[] = [];
   page.on('request', (pageRequest) => {
@@ -93,7 +93,7 @@ test('keeps the form open with the selected file when the backend rejects the ch
 }) => {
   await signUpAndOpenProfile({ page, request }, 'mockRejectedAvatarLogin');
 
-  const modal = page.getByRole('dialog');
+  const modal = page.locator('app-settings-profile-page');
 
   await page.route('**/user/profile/avatar', (route) => {
     return route.fulfill({

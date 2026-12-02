@@ -34,9 +34,9 @@ test('toast stack @visual', async ({ page, request }) => {
   await expect(page.getByText('No chats yet')).toBeVisible();
 
   await page.getByRole('button', { name: `Avatar ${mockUser.first_name}` }).click();
-  await page.getByRole('menuitem', { name: 'Edit profile' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
 
-  const modal = page.getByRole('dialog');
+  const modal = page.locator('app-settings-profile-page');
 
   await expect(modal).toBeVisible();
 
@@ -47,12 +47,12 @@ test('toast stack @visual', async ({ page, request }) => {
 
   await expect(page.getByText('Failed to update profile')).toBeVisible();
 
-  // Оба уведомления поднимаются из одной открытой модалки: между ними один
+  // Оба уведомления поднимаются из одной открытой страницы: между ними один
   // fill и один клик, поэтому первое не успевает погаснуть.
   await loginInput.fill(login);
   await modal.getByRole('button', { name: 'Save' }).click();
 
-  await expect(modal).toBeHidden();
+  await expect(modal).toBeVisible();
 
   await expect(page.getByText('Update profile', { exact: true })).toBeVisible();
   await expect(page.getByText('Profile updated successfully')).toBeVisible();

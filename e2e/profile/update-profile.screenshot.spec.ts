@@ -9,7 +9,7 @@ const mockUser = {
   phone: '79999999999',
 };
 
-test('profile modal @visual', async ({ page, request }) => {
+test('settings profile page @visual', async ({ page, request }) => {
   await request.post('http://localhost:3000/auth/signup', { data: mockUser });
 
   const { login, password } = mockUser;
@@ -21,12 +21,12 @@ test('profile modal @visual', async ({ page, request }) => {
   await page.goto('/');
 
   await page.getByRole('button', { name: `Avatar ${mockUser.first_name}` }).click();
-  await page.getByRole('menuitem', { name: 'Edit profile' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
 
-  const modal = page.getByRole('dialog');
+  const modal = page.locator('app-settings-profile-page');
 
   await expect(modal).toBeVisible();
   await expect(modal.getByRole('textbox', { name: 'First name' })).toHaveValue(mockUser.first_name);
 
-  await expect(page).toHaveScreenshot('profile-modal.png', { maxDiffPixels: 2000 });
+  await expect(page).toHaveScreenshot('settings-profile.png', { maxDiffPixels: 2000 });
 });

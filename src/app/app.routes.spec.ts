@@ -3,10 +3,10 @@ import { ActivatedRouteSnapshot, provideRouter, Route, Router, Routes } from '@a
 
 import { routes } from './app.routes';
 
-// Гварды при разборе матчинга не нужны, а с ними промах по роуту превращается в
+// Гварды и resolver при разборе матчинга не нужны, а с ними промах по роуту превращается в
 // редирект: перепутанный порядок роутов вешает навигацию вместо падения теста.
 const withoutGuards = (routeList: Routes): Routes =>
-  routeList.map(({ canActivate: _canActivate, children, ...route }: Route) => ({
+  routeList.map(({ canActivate: _canActivate, resolve: _resolve, children, ...route }: Route) => ({
     ...route,
     ...(children ? { children: withoutGuards(children) } : {}),
   }));

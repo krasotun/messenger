@@ -5,9 +5,6 @@ export const config: SheriffConfig = {
   enableBarrelLess: true,
   modules: {
     'src/app/domains/<domain>/data': ['domain:<domain>', 'type:data'],
-    // Временно для #318: профильные модалки используют перенесённые формы до #320.
-    'src/app/domains/users/feature-profile': ['domain:users', 'type:profile'],
-    'src/app/domains/users/feature-settings': ['domain:users', 'type:settings'],
     'src/app/domains/<domain>/feature-<name>': ['domain:<domain>', 'type:feature'],
     'src/app/domains/<domain>/ui': ['domain:<domain>', 'type:ui'],
     'src/app/domains/<domain>/testing': ['domain:<domain>', 'type:testing'],
@@ -27,8 +24,6 @@ export const config: SheriffConfig = {
     ],
     'domain:users': [sameTag, 'noTag', 'root'],
 
-    'type:profile': ['type:data', 'type:ui', 'type:settings', 'noTag', 'root'],
-    'type:settings': ['type:data', 'type:ui', 'noTag', 'root'],
     'type:feature': ['type:data', 'type:ui', 'noTag', 'root'],
     'type:ui': ['type:data', 'noTag', 'root'],
     'type:data': ['noTag', 'root'],
