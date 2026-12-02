@@ -23,7 +23,7 @@ test('current user menu @visual', async ({ page, request }) => {
   await page.getByRole('button', { name: `Avatar ${mockUser.first_name}` }).click();
 
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Change password' })).toBeVisible();
+  await expect(page.getByRole('menuitem')).toHaveCount(2);
   await expect(page.getByRole('menuitem', { name: 'Logout' })).toBeVisible();
 
   await expect(page).toHaveScreenshot('current-user-menu.png', { maxDiffPixels: 2000 });

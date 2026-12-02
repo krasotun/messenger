@@ -32,7 +32,9 @@ export class ChangeAvatarForm {
 
   protected readonly isSubmitting = this._changeAvatarFlow.isSubmitting;
 
-  protected readonly canSubmit = computed<boolean>(() => this._selectedFile() !== null);
+  readonly hasSelectedFile = computed(() => this._selectedFile() !== null);
+
+  protected readonly canSubmit = this.hasSelectedFile;
 
   protected readonly previewUrl = this._previewUrl.asReadonly();
 

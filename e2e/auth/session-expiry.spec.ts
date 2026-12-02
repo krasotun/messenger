@@ -46,4 +46,5 @@ test('signs the user out and closes the profile form when the session expires on
 
   await expect(page).toHaveURL('/sign-in');
   await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('Unsaved changes', { exact: true })).toHaveCount(0);
 });
