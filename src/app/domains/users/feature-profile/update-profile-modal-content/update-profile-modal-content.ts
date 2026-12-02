@@ -3,8 +3,8 @@ import { DynamicDialogRef } from 'primeng/dynamicdialog';
 
 import { CurrentUser } from '../../data/current-user';
 import { UpdateProfileInput } from '../../data/user-gateway';
-import { ChangeAvatarForm } from '../change-avatar-form/change-avatar-form';
-import { UpdateProfileForm } from '../update-profile-form/update-profile-form';
+import { ChangeAvatarForm } from '../../feature-settings/change-avatar-form/change-avatar-form';
+import { UpdateProfileForm } from '../../feature-settings/update-profile-form/update-profile-form';
 
 @Component({
   selector: 'app-update-profile-modal-content',

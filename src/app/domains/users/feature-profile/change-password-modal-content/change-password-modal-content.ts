@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { DynamicDialogRef } from 'primeng/dynamicdialog';
 
-import { ChangePasswordForm } from '../change-password-form/change-password-form';
+import { ChangePasswordForm } from '../../feature-settings/change-password-form/change-password-form';
 
 @Component({
   selector: 'app-change-password-modal-content',
