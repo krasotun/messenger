@@ -207,6 +207,15 @@ describe('ChatListStore', () => {
       });
     });
 
+    it.each(['', '   '])('provides a fallback for a blank error message %j', (message) => {
+      chatGatewayMock.chats.mockReturnValue(throwError(() => new ApplicationError(message)));
+
+      store.loadChats();
+
+      expect(store.status()).toBe(LoadStatus.Error);
+      expect(store.errorMessage()).toBe('Failed to load chats. Please try again.');
+    });
+
     describe('when loading again after an error', () => {
       it('should replace the error with the loaded chats', () => {
         chatGatewayMock.chats.mockReturnValueOnce(

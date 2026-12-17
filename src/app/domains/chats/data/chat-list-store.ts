@@ -1,4 +1,8 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, EMPTY, Observable, Subject, switchMap, tap } from 'rxjs';
+
+import { CHAT_ERROR_MESSAGES } from './internal/error-messages';
 
 import { Chat } from '@domains/chats/data/chat';
 import { CHAT_GATEWAY, CreateChatInput, DeleteChatInput } from '@domains/chats/data/chat-gateway';
@@ -24,6 +28,8 @@ export class ChatListStore {
     succeeded$: this._chatDeletionFlow.succeeded$,
   };
 
+  private readonly _loadRequests$ = new Subject<void>();
+
   private readonly _state = signal<ChatListState>({ status: LoadStatus.Idle });
 
   readonly status = computed(() => this._state().status);
@@ -47,6 +53,15 @@ export class ChatListStore {
 
     return state.status === LoadStatus.Loaded && state.chats.length === 0;
   });
+
+  constructor() {
+    this._loadRequests$
+      .pipe(
+        switchMap(() => this._requestChats()),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
+  }
 
   // Флоу приносит форма: он принадлежит одному ее открытию, а Стор живет со
   // страницей и пережил бы закрытие модалки вместе с идущей отправкой.
@@ -81,13 +96,23 @@ export class ChatListStore {
   loadChats(): void {
     this._state.set({ status: LoadStatus.Loading });
 
-    this._chatGateway.chats().subscribe({
-      next: (chats) => {
-        this._state.set({ status: LoadStatus.Loaded, chats });
-      },
-      error: ({ message }: ApplicationError) => {
-        this._state.set({ status: LoadStatus.Error, errorMessage: message });
-      },
-    });
+    this._loadRequests$.next();
+  }
+
+  private _requestChats(): Observable<Chat[]> {
+    return this._chatGateway.chats().pipe(
+      tap({
+        next: (chats) => {
+          this._state.set({ status: LoadStatus.Loaded, chats });
+        },
+        error: ({ message }: ApplicationError) => {
+          const errorMessage =
+            typeof message === 'string' && message.trim() ? message : CHAT_ERROR_MESSAGES.chats;
+
+          this._state.set({ status: LoadStatus.Error, errorMessage });
+        },
+      }),
+      catchError(() => EMPTY),
+    );
   }
 }

@@ -9,6 +9,7 @@ import { ChatMocks } from '@domains/chats/testing';
 import { ApplicationError } from '@shared/errors';
 import { NOTIFIER } from '@shared/notifications';
 import { NotificationMocks } from '@shared/notifications/testing';
+import { createFormSubmitFlowState, FormSubmitFlowState } from '@shared/submit-flow';
 import { LoadStatus } from '@shared/types';
 
 const chatUserMock = ChatMocks.chatUser({ id: 2, name: 'Johnny' });
@@ -194,26 +195,90 @@ describe('ChatUsersStore', () => {
   });
 
   describe('add chat user', () => {
+    let flow: FormSubmitFlowState;
+
+    beforeEach(() => {
+      flow = createFormSubmitFlowState();
+    });
+
     it('should expose the added user among the chat users', () => {
       chatGatewayMock.chatUsers.mockReturnValueOnce(of([]));
       chatGatewayMock.chatUsers.mockReturnValueOnce(of([chatUserMock]));
       chatGatewayMock.addChatUser.mockReturnValue(of(addChatUserResultMock));
 
       store.loadChatUsers(1);
-      store.addChatUser({ chatId: 1, userId: 2 });
+      store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
       expect(store.chatUsers()).toEqual([chatUserMock]);
     });
 
-    it('should be idle before any user is added', () => {
-      expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);
+    it('keeps the selected chat users when an addition to another chat finishes late', () => {
+      const addition = new Subject<AddChatUserResult>();
+      chatGatewayMock.addChatUser.mockReturnValue(addition);
+      chatGatewayMock.chatUsers.mockReturnValue(of([]));
+      store.loadChatUsers(1);
+      store.addChatUser({ chatId: 1, userId: chatUserMock.id }, flow);
+
+      store.loadChatUsers(2);
+      chatGatewayMock.chatUsers.mockReturnValue(of([chatUserMock]));
+      addition.next(addChatUserResultMock);
+
+      expect(store.chatUsers()).toEqual([]);
+      expect(flow.isSubmitting()).toBe(false);
+    });
+
+    it.each(['success', 'error'])(
+      'keeps a new submission pending after a late %s upon returning to the chat',
+      (result) => {
+        const newFlow = createFormSubmitFlowState();
+        const succeeded = vi.fn();
+        newFlow.succeeded$.subscribe(succeeded);
+        const previous = new Subject<AddChatUserResult>();
+        const current = new Subject<AddChatUserResult>();
+        chatGatewayMock.addChatUser.mockReturnValueOnce(previous).mockReturnValueOnce(current);
+        chatGatewayMock.chatUsers.mockReturnValue(of([]));
+
+        store.loadChatUsers(1);
+        store.addChatUser({ chatId: 1, userId: chatUserMock.id }, flow);
+        store.loadChatUsers(2);
+        store.loadChatUsers(1);
+        store.addChatUser({ chatId: 1, userId: 3 }, newFlow);
+
+        if (result === 'success') {
+          previous.next(addChatUserResultMock);
+        } else {
+          previous.error(new ApplicationError('Access denied'));
+        }
+
+        expect(flow.isSubmitting()).toBe(false);
+        expect(newFlow.isSubmitting()).toBe(true);
+        expect(succeeded).not.toHaveBeenCalled();
+
+        current.next(addChatUserResultMock);
+
+        expect(newFlow.isSubmitting()).toBe(false);
+        expect(succeeded).toHaveBeenCalledOnce();
+      },
+    );
+
+    it('notifies about a rejected addition after selecting another chat', () => {
+      const addition = new Subject<AddChatUserResult>();
+      chatGatewayMock.addChatUser.mockReturnValue(addition);
+      chatGatewayMock.chatUsers.mockReturnValue(of([]));
+
+      store.loadChatUsers(1);
+      store.addChatUser({ chatId: 1, userId: 2 }, flow);
+      store.loadChatUsers(2);
+      addition.error(new ApplicationError('Access denied'));
+
+      expect(notifierMock.error).toHaveBeenCalledWith('Failed to add chat user', 'Access denied');
     });
 
     it('should call the chat gateway with the given chat and user ids', () => {
       chatGatewayMock.addChatUser.mockReturnValue(of(addChatUserResultMock));
       chatGatewayMock.chatUsers.mockReturnValue(of([]));
 
-      store.addChatUser({ chatId: 1, userId: 2 });
+      store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
       expect(chatGatewayMock.addChatUser).toHaveBeenCalledOnce();
       expect(chatGatewayMock.addChatUser).toHaveBeenCalledWith({ chatId: 1, userId: 2 });
@@ -222,9 +287,9 @@ describe('ChatUsersStore', () => {
     it('should mark submitting while the request is pending', () => {
       chatGatewayMock.addChatUser.mockReturnValue(new Subject<AddChatUserResult>());
 
-      store.addChatUser({ chatId: 1, userId: 2 });
+      store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
-      expect(store.chatUserAdditionFlow.isSubmitting()).toBe(true);
+      expect(flow.isSubmitting()).toBe(true);
     });
 
     describe('when the user is added', () => {
@@ -235,23 +300,23 @@ describe('ChatUsersStore', () => {
 
       it('should emit succeeded$ once', () => {
         const succeededSpy = vi.fn();
-        store.chatUserAdditionFlow.succeeded$.subscribe(succeededSpy);
+        flow.succeeded$.subscribe(succeededSpy);
 
-        store.addChatUser({ chatId: 1, userId: 2 });
+        store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
         expect(succeededSpy).toHaveBeenCalledOnce();
-        expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);
+        expect(flow.isSubmitting()).toBe(false);
       });
 
       it('should reload the members of the given chat', () => {
-        store.addChatUser({ chatId: 1, userId: 2 });
+        store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
         expect(chatGatewayMock.chatUsers).toHaveBeenCalledOnce();
         expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
       });
 
       it('should not notify', () => {
-        store.addChatUser({ chatId: 1, userId: 2 });
+        store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
         expect(notifierMock.success).not.toHaveBeenCalled();
         expect(notifierMock.error).not.toHaveBeenCalled();
@@ -267,12 +332,12 @@ describe('ChatUsersStore', () => {
 
       it('should notify with the reason and not emit succeeded$', () => {
         const succeededSpy = vi.fn();
-        store.chatUserAdditionFlow.succeeded$.subscribe(succeededSpy);
+        flow.succeeded$.subscribe(succeededSpy);
 
-        store.addChatUser({ chatId: 1, userId: 2 });
+        store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
         expect(succeededSpy).not.toHaveBeenCalled();
-        expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);
+        expect(flow.isSubmitting()).toBe(false);
         expect(notifierMock.error).toHaveBeenCalledWith('Failed to add chat user', 'mockReason');
       });
 
@@ -283,7 +348,7 @@ describe('ChatUsersStore', () => {
         chatGatewayMock.chatUsers.mockReturnValueOnce(of([otherChatUser]));
 
         store.loadChatUsers(1);
-        store.addChatUser({ chatId: 1, userId: 2 });
+        store.addChatUser({ chatId: 1, userId: 2 }, flow);
 
         expect(store.chatUsers()).toEqual([]);
       });
@@ -291,6 +356,33 @@ describe('ChatUsersStore', () => {
   });
 
   describe('remove chat user', () => {
+    describe('after selecting another chat', () => {
+      let removal: Subject<void>;
+
+      beforeEach(() => {
+        removal = new Subject<void>();
+        chatGatewayMock.removeChatUser.mockReturnValue(removal);
+        chatGatewayMock.chatUsers.mockReturnValue(of([]));
+
+        store.loadChatUsers(1);
+        store.removeChatUser({ chatId: 1, userId: 2 });
+        store.loadChatUsers(2);
+      });
+
+      it('notifies about a successful removal without reloading chat users', () => {
+        removal.next();
+
+        expect(notifierMock.success).toHaveBeenCalledWith('Remove member', 'Member removed');
+        expect(chatGatewayMock.chatUsers).toHaveBeenCalledTimes(2);
+      });
+
+      it('notifies about a rejected removal', () => {
+        removal.error(new ApplicationError('Access denied'));
+
+        expect(notifierMock.error).toHaveBeenCalledWith('Failed to remove member', 'Access denied');
+      });
+    });
+
     it('should drop the removed user from the chat users', () => {
       chatGatewayMock.chatUsers.mockReturnValueOnce(of([chatUserMock]));
       chatGatewayMock.chatUsers.mockReturnValueOnce(of([]));

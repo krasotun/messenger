@@ -39,9 +39,12 @@
 
 <p-popover #addUserPopover appendTo="body">
   <ng-template #content>
+    <!-- Форма закрывается сразу, даже если поповер ещё проигрывает анимацию. -->
+    @if (addUserPopover.overlayVisible()) {
     <app-add-chat-user-panel
       [chatId]="chat().id"
       (userAdded)="addUserPopover.hide()"
     ></app-add-chat-user-panel>
+    }
   </ng-template>
 </p-popover>

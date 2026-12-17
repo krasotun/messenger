@@ -1,5 +1,7 @@
 import test, { expect } from '@playwright/test';
 
+import { signInNewUser } from './sign-in-new-user';
+
 const mockUser = {
   first_name: 'mockFirstName',
   second_name: 'mockSecondName',
@@ -126,4 +128,43 @@ test('chat users panel @visual', async ({ page, request }) => {
   expect(isListScrollable).toBe(true);
 
   await expect(page).toHaveScreenshot('chat-users-panel.png', { maxDiffPixels: 2000 });
+});
+
+test('selected chat list error @visual', async ({ page, request }) => {
+  await signInNewUser(page, request, 'mockChatListErrorLogin');
+
+  await page.route('**/chats', (route) =>
+    route.fulfill({ status: 500, json: { reason: 'Network unavailable' } }),
+  );
+  await page.goto('/1');
+
+  const selectedChat = page.locator('app-selected-chat');
+  await expect(selectedChat.getByText('Couldn’t load chats')).toBeVisible();
+  await expect(selectedChat.getByText('Try again from the chat list')).toBeVisible();
+  await expect(selectedChat).toHaveScreenshot('selected-chat-list-error.png', { threshold: 0.05 });
+});
+
+test('selected chat loading @visual', async ({ page, request }) => {
+  await signInNewUser(page, request, 'mockLoadingChatLogin');
+
+  await page.route('**/chats', () => {
+    // Оставляем запрос списка без ответа до конца снимка.
+  });
+  await page.goto('/1');
+
+  await expect(page.getByRole('progressbar', { name: 'Loading chat' })).toBeVisible();
+  await expect(page.locator('app-selected-chat')).toHaveScreenshot('selected-chat-loading.png', {
+    threshold: 0.05,
+  });
+});
+
+test('selected chat unavailable @visual', async ({ page, request }) => {
+  await signInNewUser(page, request, 'mockUnavailableChatLogin');
+
+  await page.goto('/999');
+
+  const selectedChat = page.locator('app-selected-chat');
+  await expect(selectedChat.getByText('Chat unavailable')).toBeVisible();
+  await expect(selectedChat.getByText('Select another chat or create a new one')).toBeVisible();
+  await expect(selectedChat).toHaveScreenshot('selected-chat-unavailable.png', { threshold: 0.05 });
 });

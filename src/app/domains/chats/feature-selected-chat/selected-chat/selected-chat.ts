@@ -1,7 +1,8 @@
-import { Component, computed, effect, inject, input, numberAttribute, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
+import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { ChatUsersPanel } from '../../ui/chat-users-panel/chat-users-panel';
 import { SelectedChatHeader } from '../selected-chat-header/selected-chat-header';
@@ -10,6 +11,18 @@ import { ChatListStore } from '@domains/chats/data/chat-list-store';
 import { ChatUser } from '@domains/chats/data/chat-user';
 import { ChatUsersStore } from '@domains/chats/data/chat-users-store';
 import { CurrentSessionStore } from '@domains/users';
+import { LoadStatus, Nullable } from '@shared/types';
+
+const parseChatId = (value: string): Nullable<number> => {
+  if (!/^\d+$/.test(value)) {
+    return null;
+  }
+
+  const id = Number(value);
+
+  // Шлюз отправляет ID числом. После преобразования все значащие цифры должны сохраниться.
+  return id > 0 && String(id) === value.replace(/^0+/, '') ? id : null;
+};
 
 const DELETE_CHAT_MESSAGE =
   "The chat and its messages disappear for every member. This can't be undone.";
@@ -25,14 +38,14 @@ const escapeHtml = (text: string): string =>
 
 @Component({
   selector: 'app-selected-chat',
-  imports: [SelectedChatHeader, ChatUsersPanel],
+  imports: [SelectedChatHeader, ChatUsersPanel, ProgressSpinner],
   templateUrl: './selected-chat.html',
   styleUrl: './selected-chat.scss',
   providers: [ChatUsersStore],
 })
 export class SelectedChat {
   readonly chatId = input.required({
-    transform: numberAttribute,
+    transform: parseChatId,
   });
 
   private readonly _chatUsersStore = inject(ChatUsersStore);
@@ -45,11 +58,25 @@ export class SelectedChat {
 
   readonly currentUser = this._currentSessionStore.currentUser;
 
+  readonly isChatListLoading = computed(() => {
+    const status = this._chatListStore.status();
+
+    return status === LoadStatus.Idle || status === LoadStatus.Loading;
+  });
+
+  readonly hasChatListError = computed(() => this._chatListStore.status() === LoadStatus.Error);
+
   readonly chat = computed(() => {
     const chatId = this.chatId();
 
     return this._chatListStore.chats().find((chat) => chat.id === chatId) ?? null;
   });
+
+  readonly isChatUnavailable = computed(
+    () =>
+      this.chatId() === null ||
+      (this._chatListStore.status() === LoadStatus.Loaded && this.chat() === null),
+  );
 
   readonly isChatCreator = computed(() => {
     const chat = this.chat();
@@ -64,6 +91,12 @@ export class SelectedChat {
   constructor() {
     effect(() => {
       this._chatUsersStore.loadChatUsers(this.chatId());
+    });
+
+    effect(() => {
+      if (this.isChatUnavailable()) {
+        this.closeChatUsersPanel();
+      }
     });
 
     this._chatListStore.chatDeletionFlow.succeeded$.pipe(takeUntilDestroyed()).subscribe(() => {

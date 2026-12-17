@@ -9,6 +9,7 @@ import { UserSearchStatus } from './user-search-status';
 
 import { ChatUsersStore } from '@domains/chats/data/chat-users-store';
 import { User, USER_GATEWAY } from '@domains/users';
+import { createFormSubmitFlowState } from '@shared/submit-flow';
 import { Nullable } from '@shared/types';
 import { Avatar } from '@shared/ui/avatar/avatar';
 
@@ -34,6 +35,8 @@ export class AddChatUserPanel {
 
   private readonly _userGateway = inject(USER_GATEWAY);
   private readonly _chatUsersStore = inject(ChatUsersStore);
+
+  private readonly _chatUserAdditionFlow = createFormSubmitFlowState();
 
   private readonly _userSearchState = createUserSearchState(
     this._userGateway,
@@ -62,14 +65,15 @@ export class AddChatUserPanel {
   constructor() {
     // Успешное добавление закрывает всю панель, а не только очищает список:
     // добавленный участник виден в шапке, отдельного сообщения об успехе нет.
-    this._chatUsersStore.chatUserAdditionFlow.succeeded$
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        this.userAdded.emit();
-      });
+    this._chatUserAdditionFlow.succeeded$.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.userAdded.emit();
+    });
   }
 
   protected addUser(user: User): void {
-    this._chatUsersStore.addChatUser({ chatId: this.chatId(), userId: user.id });
+    this._chatUsersStore.addChatUser(
+      { chatId: this.chatId(), userId: user.id },
+      this._chatUserAdditionFlow,
+    );
   }
 }

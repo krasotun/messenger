@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { authenticatedOnlyGuard } from '@core/routing/authenticated-only.guard';
+import { chatIdResolver } from '@core/routing/chat-id.resolver';
 import { currentUserResolver } from '@core/routing/current-user.resolver';
 import { guestOnlyGuard } from '@core/routing/guest-only.guard';
 import { unsavedChangesGuard } from '@core/routing/unsaved-changes.guard';
@@ -59,6 +60,7 @@ export const routes: Routes = [
         children: [
           {
             path: ':chatId',
+            resolve: { chatId: chatIdResolver },
             loadComponent: () =>
               import('@domains/chats/feature-selected-chat/selected-chat/selected-chat').then(
                 (m) => m.SelectedChat,
