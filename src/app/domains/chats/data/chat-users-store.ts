@@ -15,9 +15,9 @@ import { LoadStatus } from '@shared/types';
 
 type ChatUsersState =
   | { status: LoadStatus.Idle }
-  | { status: LoadStatus.Loading }
-  | { status: LoadStatus.Loaded; chatUsers: ChatUser[] }
-  | { status: LoadStatus.Error; errorMessage: string };
+  | { status: LoadStatus.Loading; chatId: number }
+  | { status: LoadStatus.Loaded; chatId: number; chatUsers: ChatUser[] }
+  | { status: LoadStatus.Error; chatId: number; errorMessage: string };
 
 @Injectable()
 export class ChatUsersStore {
@@ -69,7 +69,7 @@ export class ChatUsersStore {
 
     this._chatGateway.addChatUser(addChatUserInput).subscribe({
       next: () => {
-        this.loadChatUsers(addChatUserInput.chatId);
+        this._reloadChatUsers(addChatUserInput.chatId);
         this._chatUserAdditionFlow.markSuccess();
       },
       error: ({ message }: ApplicationError) => {
@@ -82,7 +82,7 @@ export class ChatUsersStore {
   removeChatUser(removeChatUserInput: RemoveChatUserInput): void {
     this._chatGateway.removeChatUser(removeChatUserInput).subscribe({
       next: () => {
-        this.loadChatUsers(removeChatUserInput.chatId);
+        this._reloadChatUsers(removeChatUserInput.chatId);
         this._chatUserRemovalFlow.markSuccess();
         this._notifier.success('Remove member', 'Member removed');
       },
@@ -93,19 +93,28 @@ export class ChatUsersStore {
   }
 
   loadChatUsers(chatId: number): void {
-    this._state.set({ status: LoadStatus.Loading });
+    this._state.set({ status: LoadStatus.Loading, chatId });
 
     this._requestedChatId$.next(chatId);
+  }
+
+  private _reloadChatUsers(chatId: number): void {
+    const state = this._state();
+
+    // Пока менялся состав, пользователь мог выбрать другой чат.
+    if (state.status === LoadStatus.Idle || state.chatId === chatId) {
+      this.loadChatUsers(chatId);
+    }
   }
 
   private _requestChatUsers(chatId: number): Observable<ChatUser[]> {
     return this._chatGateway.chatUsers(chatId).pipe(
       tap({
         next: (chatUsers) => {
-          this._state.set({ status: LoadStatus.Loaded, chatUsers });
+          this._state.set({ status: LoadStatus.Loaded, chatId, chatUsers });
         },
         error: ({ message }: ApplicationError) => {
-          this._state.set({ status: LoadStatus.Error, errorMessage: message });
+          this._state.set({ status: LoadStatus.Error, chatId, errorMessage: message });
         },
       }),
       catchError(() => EMPTY),

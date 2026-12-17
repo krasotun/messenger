@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, numberAttribute, signal } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
+import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { ChatUsersPanel } from '../../ui/chat-users-panel/chat-users-panel';
 import { SelectedChatHeader } from '../selected-chat-header/selected-chat-header';
@@ -10,6 +11,7 @@ import { ChatListStore } from '@domains/chats/data/chat-list-store';
 import { ChatUser } from '@domains/chats/data/chat-user';
 import { ChatUsersStore } from '@domains/chats/data/chat-users-store';
 import { CurrentSessionStore } from '@domains/users';
+import { LoadStatus } from '@shared/types';
 
 const DELETE_CHAT_MESSAGE =
   "The chat and its messages disappear for every member. This can't be undone.";
@@ -25,7 +27,7 @@ const escapeHtml = (text: string): string =>
 
 @Component({
   selector: 'app-selected-chat',
-  imports: [SelectedChatHeader, ChatUsersPanel],
+  imports: [SelectedChatHeader, ChatUsersPanel, ProgressSpinner],
   templateUrl: './selected-chat.html',
   styleUrl: './selected-chat.scss',
   providers: [ChatUsersStore],
@@ -44,6 +46,12 @@ export class SelectedChat {
   readonly membersOpen = signal(false);
 
   readonly currentUser = this._currentSessionStore.currentUser;
+
+  readonly isChatListLoading = computed(() => {
+    const status = this._chatListStore.status();
+
+    return status === LoadStatus.Idle || status === LoadStatus.Loading;
+  });
 
   readonly chat = computed(() => {
     const chatId = this.chatId();

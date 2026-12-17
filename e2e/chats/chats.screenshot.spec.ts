@@ -127,3 +127,26 @@ test('chat users panel @visual', async ({ page, request }) => {
 
   await expect(page).toHaveScreenshot('chat-users-panel.png', { maxDiffPixels: 2000 });
 });
+
+test('selected chat loading @visual', async ({ page, request }) => {
+  const user = {
+    ...mockUser,
+    login: 'mockLoadingChatLogin',
+    email: 'mock-loading-chat@email.email',
+  };
+  await request.post('http://localhost:3000/auth/signup', { data: user });
+  const { login, password } = user;
+  await page.context().request.post('http://localhost:3000/auth/signin', {
+    data: { login, password },
+  });
+
+  await page.route('**/chats', () => {
+    // Оставляем запрос списка без ответа до конца снимка.
+  });
+  await page.goto('/1');
+
+  await expect(page.getByRole('progressbar', { name: 'Loading chat' })).toBeVisible();
+  await expect(page.locator('app-selected-chat')).toHaveScreenshot('selected-chat-loading.png', {
+    threshold: 0.05,
+  });
+});

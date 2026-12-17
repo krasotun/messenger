@@ -1,4 +1,8 @@
-@if(errorMessage(); as errorMessage) {
+@if (isChatListLoading()) {
+<div class="selected-chat__loading">
+  <p-progress-spinner ariaLabel="Loading chat" />
+</div>
+} @else if (errorMessage(); as errorMessage) {
 <div class="selected-chat__error">
   <div class="selected-chat__error-title">Failed to load chat</div>
   <div class="selected-chat__error-reason">{{ errorMessage }}</div>

@@ -5,16 +5,18 @@ import { render, screen, waitFor, within } from '@testing-library/angular/zonele
 import { userEvent, UserEvent } from '@testing-library/user-event';
 import { ConfirmationService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
+import { Chat } from '../../data/chat';
 import { CHAT_GATEWAY } from '../../data/chat-gateway';
 import { ChatListStore } from '../../data/chat-list-store';
+import { ChatUser } from '../../data/chat-user';
 
 import { SelectedChat } from './selected-chat';
 
 import { ChatMocks } from '@domains/chats/testing';
-import { CurrentSessionStore, CurrentUser } from '@domains/users';
-import { UserMocks } from '@domains/users/testing';
+import { CurrentSessionStore, USER_GATEWAY } from '@domains/users';
+import { AUTH_GATEWAY, UserMocks } from '@domains/users/testing';
 import { ApplicationError } from '@shared/errors';
 import { NOTIFIER } from '@shared/notifications';
 import { NotificationMocks } from '@shared/notifications/testing';
@@ -50,12 +52,7 @@ describe('SelectedChat', () => {
   let chatId: WritableSignal<string>;
   let user: UserEvent;
 
-  const currentUser = signal<Nullable<CurrentUser>>(chatCreatorMock);
-
-  const currentSessionStoreMock = {
-    currentUser: currentUser.asReadonly(),
-  };
-
+  let currentUser: typeof chatCreatorMock;
   let chatGatewayMock: ReturnType<typeof ChatMocks.chatGateway>;
 
   // Список чатов загружается до рендера, как это делает страница чатов.
@@ -64,6 +61,8 @@ describe('SelectedChat', () => {
     options: { loadChats?: boolean } = {},
   ): Promise<void> => {
     chatId = signal(initialChatId);
+    const authGateway = UserMocks.authGateway();
+    authGateway.currentSession.mockReturnValue(of(UserMocks.authenticatedSession(currentUser)));
 
     ({ fixture } = await render(TestSelectedChatHost, {
       bindings: [inputBinding('chatId', chatId)],
@@ -71,7 +70,8 @@ describe('SelectedChat', () => {
         ChatListStore,
         { provide: CHAT_GATEWAY, useValue: chatGatewayMock },
         { provide: NOTIFIER, useValue: NotificationMocks.notifier() },
-        { provide: CurrentSessionStore, useValue: currentSessionStoreMock },
+        { provide: AUTH_GATEWAY, useValue: authGateway },
+        { provide: USER_GATEWAY, useValue: UserMocks.userGateway() },
         ConfirmationService,
         provideRouter([
           { path: '', component: ChatsPageStub },
@@ -79,6 +79,8 @@ describe('SelectedChat', () => {
         ]),
       ],
       configureTestBed: () => {
+        TestBed.inject(CurrentSessionStore).restoreCurrentSession().subscribe();
+
         if (options.loadChats ?? true) {
           TestBed.inject(ChatListStore).loadChats();
         }
@@ -135,7 +137,7 @@ describe('SelectedChat', () => {
     chatGatewayMock.deleteChat.mockReturnValue(of(undefined));
     chatGatewayMock.removeChatUser.mockReturnValue(of(undefined));
 
-    currentUser.set(chatCreatorMock);
+    currentUser = chatCreatorMock;
   });
 
   describe('loading the chat users', () => {
@@ -155,6 +157,14 @@ describe('SelectedChat', () => {
   });
 
   describe('laying out the selected chat', () => {
+    it('shows the spinner before the list request starts even if chat users have loaded', async () => {
+      await createComponent('1', { loadChats: false });
+
+      expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+      expect(queryMembersButton()).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: 'Avatar Johnny' })).not.toBeInTheDocument();
+    });
+
     it('shows the header and the place for the conversation', async () => {
       await createComponent('1');
 
@@ -180,10 +190,11 @@ describe('SelectedChat', () => {
         throwError(() => new ApplicationError('mockReason')),
       );
 
-      await createComponent('999');
+      await createComponent('1');
     });
 
     it('shows an application error', () => {
+      expect(screen.getByText('Failed to load chat')).toBeInTheDocument();
       expect(screen.getByText('mockReason')).toBeInTheDocument();
     });
 
@@ -201,17 +212,11 @@ describe('SelectedChat', () => {
     });
 
     it('tells the header that other chat members are not the chat creator', async () => {
-      currentUser.set({ ...chatCreatorMock, id: 999 });
+      currentUser = UserMocks.currentUser({ id: 999 });
 
       await createComponent('1');
 
       expect(screen.queryByRole('button', { name: 'Delete chat' })).not.toBeInTheDocument();
-    });
-
-    it('shows no header before the chat list has loaded', async () => {
-      await createComponent('1', { loadChats: false });
-
-      expect(queryMembersButton()).not.toBeInTheDocument();
     });
   });
 
@@ -332,19 +337,57 @@ describe('SelectedChat', () => {
         expect(queryChatUsersPanel()).not.toBeInTheDocument();
       });
 
-      it('keeps the open members panel when the chat changes', async () => {
-        await changeChat('2');
+      it('hides the header, panel and actions while the list reloads', async () => {
+        chatGatewayMock.chats.mockReturnValue(new Subject<Chat[]>());
+        TestBed.inject(ChatListStore).loadChats();
+        await fixture.whenStable();
 
-        expect(queryChatUsersPanel()).toBeInTheDocument();
+        expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+        expect(screen.queryByText(firstChatMock.title)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+        expect(queryChatUsersPanel()).not.toBeInTheDocument();
+        expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
       });
 
-      it('shows the new members when the chat changes', async () => {
-        chatGatewayMock.chatUsers.mockReturnValue(of([secondChatUserMock]));
+      it('keeps the panel open without previous users while the new chat loads', async () => {
+        const users = new Subject<ChatUser[]>();
+        chatGatewayMock.chatUsers.mockReturnValue(users);
 
         await changeChat('2');
+
+        expect(screen.getByText(secondChatMock.title)).toBeInTheDocument();
+        expect(queryChatUsersPanel()).toBeInTheDocument();
+        expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
+        expect(screen.queryByRole('img', { name: 'Avatar Johnny' })).not.toBeInTheDocument();
+
+        users.next([secondChatUserMock]);
+        await fixture.whenStable();
 
         expect(within(screen.getByRole('list')).getByText('Billie')).toBeInTheDocument();
         expect(within(screen.getByRole('list')).queryByText('Johnny')).not.toBeInTheDocument();
+      });
+
+      it('keeps the new chat users when a removal in the previous chat finishes', async () => {
+        const removal = new Subject<void>();
+        chatGatewayMock.removeChatUser.mockReturnValue(removal);
+        chatGatewayMock.chatUsers.mockImplementation((id) =>
+          of(id === secondChatMock.id ? [secondChatUserMock] : []),
+        );
+
+        await requestChatUserRemoval('Johnny');
+        await user.click(await screen.findByRole('button', { name: 'Remove' }));
+        await changeChat('2');
+        expect(screen.getByText('Billie')).toBeInTheDocument();
+
+        removal.next();
+        await fixture.whenStable();
+
+        expect(screen.getByText('Billie')).toBeInTheDocument();
+        expect(
+          within(screen.getByRole('button', { name: 'Members' })).getByRole('img', {
+            name: 'Avatar Billie',
+          }),
+        ).toBeInTheDocument();
       });
 
       it('closes the members panel when it emits closed', async () => {
@@ -380,7 +423,7 @@ describe('SelectedChat', () => {
     });
 
     it('does not let the panel remove members when the current user is not the chat creator', async () => {
-      currentUser.set({ ...chatCreatorMock, id: 999 });
+      currentUser = UserMocks.currentUser({ id: 999 });
 
       await createComponent('1');
 

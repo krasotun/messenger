@@ -22,6 +22,12 @@
     margin-left: auto;
   }
 
+  &__loading {
+    flex-grow: 1;
+    display: grid;
+    place-items: center;
+  }
+
   &__error {
     @include layout.column(4px);
     flex-grow: 1;

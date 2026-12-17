@@ -205,6 +205,21 @@ describe('ChatUsersStore', () => {
       expect(store.chatUsers()).toEqual([chatUserMock]);
     });
 
+    it('keeps the selected chat users when an addition to another chat finishes late', () => {
+      const addition = new Subject<AddChatUserResult>();
+      chatGatewayMock.addChatUser.mockReturnValue(addition);
+      chatGatewayMock.chatUsers.mockReturnValue(of([]));
+      store.loadChatUsers(1);
+      store.addChatUser({ chatId: 1, userId: chatUserMock.id });
+
+      store.loadChatUsers(2);
+      chatGatewayMock.chatUsers.mockReturnValue(of([chatUserMock]));
+      addition.next(addChatUserResultMock);
+
+      expect(store.chatUsers()).toEqual([]);
+      expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);
+    });
+
     it('should be idle before any user is added', () => {
       expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);
     });

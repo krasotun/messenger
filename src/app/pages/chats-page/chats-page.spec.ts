@@ -1,23 +1,28 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Routes, withComponentInputBinding } from '@angular/router';
+import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { screen, within } from '@testing-library/angular/zoneless';
+import { userEvent } from '@testing-library/user-event';
 import { ConfirmationService } from 'primeng/api';
 import { DialogService } from 'primeng/dynamicdialog';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { ChatsPage } from './chats-page';
 
 import { ChatMocks } from '@domains/chats/testing';
-import { CurrentSessionStore } from '@domains/users';
+import { CurrentSessionStore, USER_GATEWAY } from '@domains/users';
+import { AUTH_GATEWAY, UserMocks } from '@domains/users/testing';
 import { ApplicationError } from '@shared/errors';
 import { NOTIFIER } from '@shared/notifications';
 import { NotificationMocks } from '@shared/notifications/testing';
 
 const chatMock = ChatMocks.chat({ title: 'Analytics Q3' });
+const secondChatMock = ChatMocks.chat({ id: 2, title: 'Analytics Q4' });
+const chatUserMock = ChatMocks.chatUser({ name: 'Johnny' });
 
 describe('chats routing', () => {
   let routes: Routes;
+  let chatGatewayMock: ReturnType<typeof ChatMocks.chatGateway>;
 
   beforeEach(async () => {
     // Роут-конфигурация чатов недоступна для статического импорта из
@@ -35,11 +40,12 @@ describe('chats routing', () => {
       },
     ];
 
-    const chatGatewayMock = ChatMocks.chatGateway();
+    chatGatewayMock = ChatMocks.chatGateway();
     chatGatewayMock.chats.mockReturnValue(of([chatMock]));
-    chatGatewayMock.chatUsers.mockImplementation((chatId) =>
-      chatId === chatMock.id ? of([]) : throwError(() => new ApplicationError('Not found chat')),
-    );
+    chatGatewayMock.chatUsers.mockReturnValue(of([]));
+
+    const authGateway = UserMocks.authGateway();
+    authGateway.currentSession.mockReturnValue(of(UserMocks.authenticatedSession()));
 
     TestBed.configureTestingModule({
       providers: [
@@ -52,14 +58,13 @@ describe('chats routing', () => {
           provide: NOTIFIER,
           useValue: NotificationMocks.notifier(),
         },
-        {
-          provide: CurrentSessionStore,
-          useValue: { currentUser: () => ({ id: chatMock.createdBy }) },
-        },
+        { provide: AUTH_GATEWAY, useValue: authGateway },
+        { provide: USER_GATEWAY, useValue: UserMocks.userGateway() },
         ConfirmationService,
         DialogService,
       ],
     });
+    TestBed.inject(CurrentSessionStore).restoreCurrentSession().subscribe();
   });
 
   describe('when no chat is selected', () => {
@@ -73,14 +78,28 @@ describe('chats routing', () => {
     });
   });
 
-  describe('when a chat is selected', () => {
-    it('should show the selected chat header', async () => {
-      const harness = await RouterTestingHarness.create('/1');
-      harness.detectChanges();
+  it('shows the header as soon as the list arrives, before chat users', async () => {
+    const chats = new Subject<(typeof chatMock)[]>();
+    const users = new Subject<(typeof chatUserMock)[]>();
+    chatGatewayMock.chats.mockReturnValue(chats);
+    chatGatewayMock.chatUsers.mockReturnValue(users);
 
-      // Название чата есть и в списке слева: шапку выбранного чата выдает ее кнопка.
-      expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
-    });
+    const harness = await RouterTestingHarness.create('/1');
+    harness.detectChanges();
+
+    expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
+    expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+
+    chats.next([chatMock]);
+    harness.detectChanges();
+
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
+
+    users.next([chatUserMock]);
+    harness.detectChanges();
+
+    expect(screen.getByRole('img', { name: 'Avatar Johnny' })).toBeInTheDocument();
   });
 
   describe('when returning to the address of a selected chat', () => {
@@ -99,15 +118,88 @@ describe('chats routing', () => {
     });
   });
 
-  describe('when the selected chat does not exist', () => {
-    it('should show an application error and keep the chat list available', async () => {
-      const harness = await RouterTestingHarness.create('/999');
-      harness.detectChanges();
+  it('waits for the list before showing an early error loading chat users', async () => {
+    const chats = new Subject<(typeof chatMock)[]>();
+    chatGatewayMock.chats.mockReturnValue(chats);
+    chatGatewayMock.chatUsers.mockReturnValue(
+      throwError(() => new ApplicationError('Access denied')),
+    );
 
-      expect(
-        within(harness.routeNativeElement as HTMLElement).getByText('Not found chat'),
-      ).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
-    });
+    const harness = await RouterTestingHarness.create('/1');
+    harness.detectChanges();
+
+    expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
+    expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+    expect(screen.queryByText('Failed to load chat')).not.toBeInTheDocument();
+    expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
+
+    chats.next([chatMock]);
+    harness.detectChanges();
+
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByText('Failed to load chat')).toBeInTheDocument();
+    expect(screen.getByText('Access denied')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
+  });
+
+  it('restores the selected chat after creating another chat and reloading the list', async () => {
+    const user = userEvent.setup();
+    const chats = new Subject<(typeof chatMock)[]>();
+    const harness = await RouterTestingHarness.create('/1');
+    harness.detectChanges();
+    expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
+
+    chatGatewayMock.createChat.mockReturnValue(of({ id: secondChatMock.id }));
+    chatGatewayMock.chats.mockReturnValue(chats);
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New chat' }));
+    await user.type(dialog.getByLabelText('Title'), secondChatMock.title);
+    await user.click(dialog.getByRole('button', { name: 'Create' }));
+
+    expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Members' })).not.toBeInTheDocument();
+    expect(TestBed.inject(Router).url).toBe('/1');
+
+    chats.next([secondChatMock, chatMock]);
+    harness.detectChanges();
+
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
+    // Название видно и в списке, и в шапке выбранного чата.
+    expect(screen.getAllByText(chatMock.title)).toHaveLength(2);
+    expect(TestBed.inject(Router).url).toBe('/1');
+  });
+
+  it.each(['success', 'error'])('ignores a late %s from the previous chat', async (result) => {
+    const user = userEvent.setup();
+    const users = new Subject<(typeof chatUserMock)[]>();
+    const secondChatUser = ChatMocks.chatUser({ id: 2, name: 'Billie' });
+    chatGatewayMock.chats.mockReturnValue(of([chatMock, secondChatMock]));
+    chatGatewayMock.chatUsers.mockImplementation((id) =>
+      id === chatMock.id ? users : of([secondChatUser]),
+    );
+
+    const harness = await RouterTestingHarness.create('/1');
+    harness.detectChanges();
+    expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
+    await user.click(screen.getByRole('button', { name: 'Members' }));
+
+    await harness.navigateByUrl('/2');
+    harness.detectChanges();
+    expect(screen.getByText('Billie')).toBeInTheDocument();
+
+    if (result === 'success') {
+      users.next([chatUserMock]);
+    } else {
+      users.error(new ApplicationError('Access denied'));
+    }
+    harness.detectChanges();
+
+    expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
+    expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
+    expect(screen.getByText('Billie')).toBeInTheDocument();
+    const headerUsers = within(screen.getByRole('button', { name: 'Members' }));
+    expect(headerUsers.getByRole('img', { name: 'Avatar Billie' })).toBeInTheDocument();
+    expect(headerUsers.queryByRole('img', { name: 'Avatar Johnny' })).not.toBeInTheDocument();
   });
 });
