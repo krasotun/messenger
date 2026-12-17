@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, Observable, Subject, switchMap, tap } from 'rxjs';
 
@@ -11,10 +11,10 @@ import { ChatUser } from '@domains/chats/data/chat-user';
 import { ApplicationError } from '@shared/errors';
 import { NOTIFIER } from '@shared/notifications';
 import { createActionFlowState, createFormSubmitFlowState } from '@shared/submit-flow';
-import { LoadStatus } from '@shared/types';
+import { LoadStatus, Nullable } from '@shared/types';
 
 type ChatUsersState =
-  | { status: LoadStatus.Idle }
+  | { status: LoadStatus.Idle; chatId?: null }
   | { status: LoadStatus.Loading; chatId: number }
   | { status: LoadStatus.Loaded; chatId: number; chatUsers: ChatUser[] }
   | { status: LoadStatus.Error; chatId: number; errorMessage: string };
@@ -37,7 +37,7 @@ export class ChatUsersStore {
     succeeded$: this._chatUserRemovalFlow.succeeded$,
   };
 
-  private readonly _requestedChatId$ = new Subject<number>();
+  private readonly _requestedChatId$ = new Subject<Nullable<number>>();
 
   private readonly _state = signal<ChatUsersState>({ status: LoadStatus.Idle });
 
@@ -58,7 +58,7 @@ export class ChatUsersStore {
   constructor() {
     this._requestedChatId$
       .pipe(
-        switchMap((chatId) => this._requestChatUsers(chatId)),
+        switchMap((chatId) => (chatId === null ? EMPTY : this._requestChatUsers(chatId))),
         takeUntilDestroyed(),
       )
       .subscribe();
@@ -69,10 +69,18 @@ export class ChatUsersStore {
 
     this._chatGateway.addChatUser(addChatUserInput).subscribe({
       next: () => {
-        this._reloadChatUsers(addChatUserInput.chatId);
+        if (!this._isChatStillSelected(addChatUserInput.chatId)) {
+          return;
+        }
+
+        this.loadChatUsers(addChatUserInput.chatId);
         this._chatUserAdditionFlow.markSuccess();
       },
       error: ({ message }: ApplicationError) => {
+        if (!this._isChatStillSelected(addChatUserInput.chatId)) {
+          return;
+        }
+
         this._chatUserAdditionFlow.markError();
         this._notifier.error('Failed to add chat user', message);
       },
@@ -82,29 +90,42 @@ export class ChatUsersStore {
   removeChatUser(removeChatUserInput: RemoveChatUserInput): void {
     this._chatGateway.removeChatUser(removeChatUserInput).subscribe({
       next: () => {
-        this._reloadChatUsers(removeChatUserInput.chatId);
+        if (!this._isChatStillSelected(removeChatUserInput.chatId)) {
+          return;
+        }
+
+        this.loadChatUsers(removeChatUserInput.chatId);
         this._chatUserRemovalFlow.markSuccess();
         this._notifier.success('Remove member', 'Member removed');
       },
       error: ({ message }: ApplicationError) => {
-        this._notifier.error('Failed to remove member', message);
+        if (this._isChatStillSelected(removeChatUserInput.chatId)) {
+          this._notifier.error('Failed to remove member', message);
+        }
       },
     });
   }
 
-  loadChatUsers(chatId: number): void {
-    this._state.set({ status: LoadStatus.Loading, chatId });
+  loadChatUsers(chatId: Nullable<number>): void {
+    if (untracked(this._state).chatId !== chatId) {
+      // При смене чата завершаем отправку без события успеха для новой панели.
+      this._chatUserAdditionFlow.markError();
+    }
+
+    this._state.set(
+      chatId === null
+        ? { status: LoadStatus.Idle, chatId }
+        : { status: LoadStatus.Loading, chatId },
+    );
 
     this._requestedChatId$.next(chatId);
   }
 
-  private _reloadChatUsers(chatId: number): void {
+  private _isChatStillSelected(chatId: number): boolean {
     const state = this._state();
 
-    // Пока менялся состав, пользователь мог выбрать другой чат.
-    if (state.status === LoadStatus.Idle || state.chatId === chatId) {
-      this.loadChatUsers(chatId);
-    }
+    // До первого чтения ID не задан, а null означает переход на некорректный адрес.
+    return state.chatId === undefined || state.chatId === chatId;
   }
 
   private _requestChatUsers(chatId: number): Observable<ChatUser[]> {

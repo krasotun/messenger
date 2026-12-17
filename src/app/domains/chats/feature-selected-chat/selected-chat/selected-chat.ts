@@ -20,7 +20,8 @@ const parseChatId = (value: string): Nullable<number> => {
 
   const id = Number(value);
 
-  return Number.isSafeInteger(id) && id > 0 ? id : null;
+  // Шлюз отправляет ID числом. После преобразования все значащие цифры должны сохраниться.
+  return id > 0 && String(id) === value.replace(/^0+/, '') ? id : null;
 };
 
 const DELETE_CHAT_MESSAGE =
@@ -89,11 +90,7 @@ export class SelectedChat {
 
   constructor() {
     effect(() => {
-      const chatId = this.chatId();
-
-      if (chatId !== null) {
-        this._chatUsersStore.loadChatUsers(chatId);
-      }
+      this._chatUsersStore.loadChatUsers(this.chatId());
     });
 
     effect(() => {

@@ -1,5 +1,7 @@
 import test, { expect } from '@playwright/test';
 
+import { signInNewUser } from './sign-in-new-user';
+
 const mockUser = {
   first_name: 'mockFirstName',
   second_name: 'mockSecondName',
@@ -129,16 +131,7 @@ test('chat users panel @visual', async ({ page, request }) => {
 });
 
 test('selected chat list error @visual', async ({ page, request }) => {
-  const user = {
-    ...mockUser,
-    login: 'mockChatListErrorLogin',
-    email: 'mock-chat-list-error@email.email',
-  };
-  await request.post('http://localhost:3000/auth/signup', { data: user });
-  const { login, password } = user;
-  await page.context().request.post('http://localhost:3000/auth/signin', {
-    data: { login, password },
-  });
+  await signInNewUser(page, request, 'mockChatListErrorLogin');
 
   await page.route('**/chats', (route) =>
     route.fulfill({ status: 500, json: { reason: 'Network unavailable' } }),
@@ -152,16 +145,7 @@ test('selected chat list error @visual', async ({ page, request }) => {
 });
 
 test('selected chat loading @visual', async ({ page, request }) => {
-  const user = {
-    ...mockUser,
-    login: 'mockLoadingChatLogin',
-    email: 'mock-loading-chat@email.email',
-  };
-  await request.post('http://localhost:3000/auth/signup', { data: user });
-  const { login, password } = user;
-  await page.context().request.post('http://localhost:3000/auth/signin', {
-    data: { login, password },
-  });
+  await signInNewUser(page, request, 'mockLoadingChatLogin');
 
   await page.route('**/chats', () => {
     // Оставляем запрос списка без ответа до конца снимка.
@@ -175,16 +159,7 @@ test('selected chat loading @visual', async ({ page, request }) => {
 });
 
 test('selected chat unavailable @visual', async ({ page, request }) => {
-  const user = {
-    ...mockUser,
-    login: 'mockUnavailableChatLogin',
-    email: 'mock-unavailable-chat@email.email',
-  };
-  await request.post('http://localhost:3000/auth/signup', { data: user });
-  const { login, password } = user;
-  await page.context().request.post('http://localhost:3000/auth/signin', {
-    data: { login, password },
-  });
+  await signInNewUser(page, request, 'mockUnavailableChatLogin');
 
   await page.goto('/999');
 

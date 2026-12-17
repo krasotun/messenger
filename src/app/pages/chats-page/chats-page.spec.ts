@@ -9,6 +9,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import { ChatsPage } from './chats-page';
 
+import { chatIdResolver } from '@core/routing/chat-id.resolver';
 import { ChatMocks } from '@domains/chats/testing';
 import { CurrentSessionStore, USER_GATEWAY } from '@domains/users';
 import { AUTH_GATEWAY, UserMocks } from '@domains/users/testing';
@@ -24,6 +25,18 @@ describe('chats routing', () => {
   let routes: Routes;
   let chatGatewayMock: ReturnType<typeof ChatMocks.chatGateway>;
 
+  const openChatWithPendingRequests = async () => {
+    const chats = new Subject<(typeof chatMock)[]>();
+    const users = new Subject<(typeof chatUserMock)[]>();
+    chatGatewayMock.chats.mockReturnValue(chats);
+    chatGatewayMock.chatUsers.mockReturnValue(users);
+
+    const harness = await RouterTestingHarness.create('/1');
+    harness.detectChanges();
+
+    return { chats, users, harness };
+  };
+
   beforeEach(async () => {
     // Роут-конфигурация чатов недоступна для статического импорта из
     // `src/app/pages` (граница ESLint), поэтому берется динамически, как это
@@ -36,7 +49,9 @@ describe('chats routing', () => {
       {
         path: '',
         component: ChatsPage,
-        children: [{ path: ':chatId', component: SelectedChat }],
+        children: [
+          { path: ':chatId', component: SelectedChat, resolve: { chatId: chatIdResolver } },
+        ],
       },
     ];
 
@@ -78,7 +93,7 @@ describe('chats routing', () => {
     });
   });
 
-  it.each(['/abc', '/0', '/-1', '/1.5', '/1e0'])(
+  it.each(['/abc', '/0', '/-1', '/1.5', '/1e0', '/abc;chatId=1', '/9007199254740993'])(
     'rejects %s without waiting for the list or requesting chat users',
     async (url) => {
       const chats = new Subject<(typeof chatMock)[]>();
@@ -102,7 +117,7 @@ describe('chats routing', () => {
     },
   );
 
-  it.each(['/01', '/1'])('opens chat 1 at %s', async (url) => {
+  it.each(['/01', '/1', '/1;chatId=2'])('opens chat 1 at %s', async (url) => {
     const harness = await RouterTestingHarness.create(url);
     harness.detectChanges();
 
@@ -110,6 +125,17 @@ describe('chats routing', () => {
     expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
     expect(screen.getAllByText(chatMock.title)).toHaveLength(2);
     expect(TestBed.inject(Router).url).toBe(url);
+  });
+
+  it('opens an exactly representable chat ID above the safe integer range', async () => {
+    const chatId = 9007199254740992;
+    chatGatewayMock.chats.mockReturnValue(of([ChatMocks.chat({ id: chatId })]));
+
+    const harness = await RouterTestingHarness.create('/9007199254740992');
+    harness.detectChanges();
+
+    expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(chatId);
+    expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
   });
 
   it.each([
@@ -166,13 +192,7 @@ describe('chats routing', () => {
   );
 
   it('shows the header as soon as the list arrives, before chat users', async () => {
-    const chats = new Subject<(typeof chatMock)[]>();
-    const users = new Subject<(typeof chatUserMock)[]>();
-    chatGatewayMock.chats.mockReturnValue(chats);
-    chatGatewayMock.chatUsers.mockReturnValue(users);
-
-    const harness = await RouterTestingHarness.create('/1');
-    harness.detectChanges();
+    const { chats, users, harness } = await openChatWithPendingRequests();
 
     expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
     expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
@@ -232,13 +252,7 @@ describe('chats routing', () => {
   it.each(['before', 'after'])(
     'prioritizes the list failure when chat users fail %s the list',
     async (order) => {
-      const chats = new Subject<(typeof chatMock)[]>();
-      const users = new Subject<(typeof chatUserMock)[]>();
-      chatGatewayMock.chats.mockReturnValue(chats);
-      chatGatewayMock.chatUsers.mockReturnValue(users);
-
-      const harness = await RouterTestingHarness.create('/1');
-      harness.detectChanges();
+      const { chats, users, harness } = await openChatWithPendingRequests();
       expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
 
       if (order === 'before') {
@@ -304,8 +318,8 @@ describe('chats routing', () => {
     harness.detectChanges();
 
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    const header = within(screen.getByRole('button', { name: 'Members' }));
-    expect(header.getByRole('img', { name: 'Avatar Johnny' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Avatar Johnny' })).toBeInTheDocument();
     expect(TestBed.inject(Router).url).toBe('/1');
   });
 
@@ -365,8 +379,9 @@ describe('chats routing', () => {
     expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
     expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
     expect(screen.getByText('Billie')).toBeInTheDocument();
-    const headerUsers = within(screen.getByRole('button', { name: 'Members' }));
-    expect(headerUsers.getByRole('img', { name: 'Avatar Billie' })).toBeInTheDocument();
-    expect(headerUsers.queryByRole('img', { name: 'Avatar Johnny' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close members' }));
+    expect(screen.getByRole('img', { name: 'Avatar Billie' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Avatar Johnny' })).not.toBeInTheDocument();
   });
 });

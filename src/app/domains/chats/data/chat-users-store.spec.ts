@@ -207,6 +207,8 @@ describe('ChatUsersStore', () => {
 
     it('keeps the selected chat users when an addition to another chat finishes late', () => {
       const addition = new Subject<AddChatUserResult>();
+      const succeeded = vi.fn();
+      store.chatUserAdditionFlow.succeeded$.subscribe(succeeded);
       chatGatewayMock.addChatUser.mockReturnValue(addition);
       chatGatewayMock.chatUsers.mockReturnValue(of([]));
       store.loadChatUsers(1);
@@ -217,8 +219,37 @@ describe('ChatUsersStore', () => {
       addition.next(addChatUserResultMock);
 
       expect(store.chatUsers()).toEqual([]);
+      expect(succeeded).not.toHaveBeenCalled();
       expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);
     });
+
+    it.each(['success', 'error'])(
+      'ignores a late %s while adding a user to the next chat',
+      (result) => {
+        const previous = new Subject<AddChatUserResult>();
+        const current = new Subject<AddChatUserResult>();
+        chatGatewayMock.addChatUser.mockReturnValueOnce(previous).mockReturnValueOnce(current);
+        chatGatewayMock.chatUsers.mockReturnValue(of([]));
+
+        store.loadChatUsers(1);
+        store.addChatUser({ chatId: 1, userId: chatUserMock.id });
+        store.loadChatUsers(2);
+        store.addChatUser({ chatId: 2, userId: chatUserMock.id });
+
+        if (result === 'success') {
+          previous.next(addChatUserResultMock);
+        } else {
+          previous.error(new ApplicationError('Access denied'));
+        }
+
+        expect(notifierMock.error).not.toHaveBeenCalled();
+        expect(store.chatUserAdditionFlow.isSubmitting()).toBe(true);
+
+        current.next(addChatUserResultMock);
+
+        expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);
+      },
+    );
 
     it('should be idle before any user is added', () => {
       expect(store.chatUserAdditionFlow.isSubmitting()).toBe(false);

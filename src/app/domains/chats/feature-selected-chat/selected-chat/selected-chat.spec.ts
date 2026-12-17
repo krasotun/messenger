@@ -100,6 +100,13 @@ describe('SelectedChat', () => {
   const queryChatUsersPanel = (): Nullable<HTMLElement> =>
     screen.queryByRole('heading', { name: /^Members ·/ });
 
+  const expectChatHidden = () => {
+    expect(screen.queryByText(firstChatMock.title)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(queryChatUsersPanel()).not.toBeInTheDocument();
+    expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
+  };
+
   const queryConversation = (): Nullable<HTMLElement> =>
     // eslint-disable-next-line no-restricted-syntax -- Проверяется наличие элемента раскладки без доступной роли.
     fixture.nativeElement.querySelector('.selected-chat__conversation');
@@ -128,6 +135,15 @@ describe('SelectedChat', () => {
     await user.click(screen.getByRole('button', { name: `Remove ${name}` }));
   };
 
+  const startChatUserRemoval = async () => {
+    const removal = new Subject<void>();
+    chatGatewayMock.removeChatUser.mockReturnValue(removal);
+    await requestChatUserRemoval('Johnny');
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    return removal;
+  };
+
   beforeEach(() => {
     user = userEvent.setup();
 
@@ -145,6 +161,17 @@ describe('SelectedChat', () => {
       await createComponent('1');
 
       expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
+    });
+
+    it('cancels loading the previous chat users at an invalid address', async () => {
+      const users = new Subject<ChatUser[]>();
+      chatGatewayMock.chatUsers.mockReturnValue(users);
+      await createComponent('1');
+
+      await changeChat('abc');
+
+      expect(users.observed).toBe(false);
+      expect(chatGatewayMock.chatUsers).toHaveBeenCalledOnce();
     });
 
     it('reloads the members when the chat changes', async () => {
@@ -176,11 +203,7 @@ describe('SelectedChat', () => {
       await createComponent('1');
 
       expect(screen.getByText('Analytics Q3')).toBeInTheDocument();
-      expect(
-        within(screen.getByRole('button', { name: 'Members' })).getByRole('img', {
-          name: 'Avatar Johnny',
-        }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Avatar Johnny' })).toBeInTheDocument();
     });
   });
 
@@ -340,10 +363,8 @@ describe('SelectedChat', () => {
         await fixture.whenStable();
 
         expect(screen.getByText('Chat unavailable')).toBeInTheDocument();
-        expect(screen.queryByText(firstChatMock.title)).not.toBeInTheDocument();
         expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
-        expect(screen.queryByRole('button')).not.toBeInTheDocument();
-        expect(queryChatUsersPanel()).not.toBeInTheDocument();
+        expectChatHidden();
 
         await changeChat('2');
 
@@ -352,7 +373,7 @@ describe('SelectedChat', () => {
 
         await openChatUsersPanel();
 
-        expect(within(screen.getByRole('list')).getByText('Billie')).toBeInTheDocument();
+        expect(screen.getByText('Billie')).toBeInTheDocument();
       },
     );
 
@@ -375,10 +396,7 @@ describe('SelectedChat', () => {
         await fixture.whenStable();
 
         expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
-        expect(screen.queryByText(firstChatMock.title)).not.toBeInTheDocument();
-        expect(screen.queryByRole('button')).not.toBeInTheDocument();
-        expect(queryChatUsersPanel()).not.toBeInTheDocument();
-        expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
+        expectChatHidden();
       });
 
       it('keeps the panel open without previous users while the new chat loads', async () => {
@@ -395,19 +413,27 @@ describe('SelectedChat', () => {
         users.next([secondChatUserMock]);
         await fixture.whenStable();
 
-        expect(within(screen.getByRole('list')).getByText('Billie')).toBeInTheDocument();
-        expect(within(screen.getByRole('list')).queryByText('Johnny')).not.toBeInTheDocument();
+        expect(screen.getByText('Billie')).toBeInTheDocument();
+        expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
+      });
+
+      it('does not reload the previous chat after a removal finishes at an invalid address', async () => {
+        const removal = await startChatUserRemoval();
+        await changeChat('abc');
+
+        removal.next();
+        await fixture.whenStable();
+
+        expect(screen.getByText('Chat unavailable')).toBeInTheDocument();
+        expect(chatGatewayMock.chatUsers).toHaveBeenCalledOnce();
       });
 
       it('keeps the new chat users when a removal in the previous chat finishes', async () => {
-        const removal = new Subject<void>();
-        chatGatewayMock.removeChatUser.mockReturnValue(removal);
         chatGatewayMock.chatUsers.mockImplementation((id) =>
           of(id === secondChatMock.id ? [secondChatUserMock] : []),
         );
 
-        await requestChatUserRemoval('Johnny');
-        await user.click(await screen.findByRole('button', { name: 'Remove' }));
+        const removal = await startChatUserRemoval();
         await changeChat('2');
         expect(screen.getByText('Billie')).toBeInTheDocument();
 
@@ -415,11 +441,9 @@ describe('SelectedChat', () => {
         await fixture.whenStable();
 
         expect(screen.getByText('Billie')).toBeInTheDocument();
-        expect(
-          within(screen.getByRole('button', { name: 'Members' })).getByRole('img', {
-            name: 'Avatar Billie',
-          }),
-        ).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Close members' }));
+        expect(screen.getByRole('img', { name: 'Avatar Billie' })).toBeInTheDocument();
       });
 
       it('closes the members panel when it emits closed', async () => {
@@ -438,10 +462,7 @@ describe('SelectedChat', () => {
 
         expect(screen.getByText('Couldn’t load chats')).toBeInTheDocument();
         expect(screen.queryByText('Network unavailable')).not.toBeInTheDocument();
-        expect(screen.queryByText(firstChatMock.title)).not.toBeInTheDocument();
-        expect(screen.queryByRole('button')).not.toBeInTheDocument();
-        expect(queryChatUsersPanel()).not.toBeInTheDocument();
-        expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
+        expectChatHidden();
       });
 
       it('shows no members panel when the chat users fail to load', async () => {

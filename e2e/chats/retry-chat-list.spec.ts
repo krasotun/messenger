@@ -1,23 +1,12 @@
 import test, { expect } from '@playwright/test';
 
-const chatCreator = {
-  first_name: 'mockFirstName',
-  second_name: 'mockSecondName',
-  login: 'mockRetryChatListLogin',
-  email: 'mock-retry-chat-list@email.email',
-  password: 'mockPasswo@123rd',
-  phone: '79999999999',
-};
+import { signInNewUser } from './sign-in-new-user';
 
 test('retries the chat list and opens the selected chat without changing its address', async ({
   page,
   request,
 }) => {
-  await request.post('http://localhost:3000/auth/signup', { data: chatCreator });
-  const { login, password } = chatCreator;
-  await page.context().request.post('http://localhost:3000/auth/signin', {
-    data: { login, password },
-  });
+  await signInNewUser(page, request, 'mockRetryChatListLogin');
 
   const title = 'Chat after retry';
   const chat = await page.context().request.post('http://localhost:3000/chats', {
