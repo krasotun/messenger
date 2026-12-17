@@ -8,7 +8,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { of, Subject, throwError } from 'rxjs';
 
 import { Chat } from '../../data/chat';
-import { CHAT_GATEWAY } from '../../data/chat-gateway';
+import { AddChatUserResult, CHAT_GATEWAY } from '../../data/chat-gateway';
 import { ChatListStore } from '../../data/chat-list-store';
 import { ChatUser } from '../../data/chat-user';
 
@@ -53,6 +53,7 @@ describe('SelectedChat', () => {
   let user: UserEvent;
 
   let currentUser: typeof chatCreatorMock;
+  let userGatewayMock: ReturnType<typeof UserMocks.userGateway>;
   let chatGatewayMock: ReturnType<typeof ChatMocks.chatGateway>;
 
   // Список чатов загружается до рендера, как это делает страница чатов.
@@ -71,7 +72,7 @@ describe('SelectedChat', () => {
         { provide: CHAT_GATEWAY, useValue: chatGatewayMock },
         { provide: NOTIFIER, useValue: NotificationMocks.notifier() },
         { provide: AUTH_GATEWAY, useValue: authGateway },
-        { provide: USER_GATEWAY, useValue: UserMocks.userGateway() },
+        { provide: USER_GATEWAY, useValue: userGatewayMock },
         ConfirmationService,
         provideRouter([
           { path: '', component: ChatsPageStub },
@@ -147,6 +148,7 @@ describe('SelectedChat', () => {
   beforeEach(() => {
     user = userEvent.setup();
 
+    userGatewayMock = UserMocks.userGateway();
     chatGatewayMock = ChatMocks.chatGateway();
     chatGatewayMock.chats.mockReturnValue(of([firstChatMock, secondChatMock]));
     chatGatewayMock.chatUsers.mockReturnValue(of([firstChatUserMock]));
@@ -336,6 +338,67 @@ describe('SelectedChat', () => {
 
       expect(TestBed.inject(Router).url).toBe('/');
     });
+  });
+
+  describe('adding a chat user', () => {
+    const jane = UserMocks.user({ id: 4, login: 'jane', name: 'Jane' });
+    const alice = UserMocks.user({ id: 5, login: 'alice', name: 'Alice' });
+
+    const search = async (candidate: typeof jane) => {
+      userGatewayMock.searchUsers.mockReturnValue(of({ users: [candidate] }));
+      await user.click(screen.getByRole('button', { name: '+ Add member' }));
+      const field = await screen.findByRole('textbox', { name: 'Search users' });
+      await user.type(field, candidate.login);
+
+      return field;
+    };
+
+    it('closes Add member and discards its results when switching chats without a click', async () => {
+      await createComponent('1');
+      await openChatUsersPanel();
+      const field = await search(jane);
+      const result = await screen.findByRole('button', { name: /Jane/ });
+
+      await changeChat('2');
+
+      expect(field).not.toBeInTheDocument();
+      expect(result).not.toBeInTheDocument();
+      expect(queryChatUsersPanel()).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: '+ Add member' }));
+      expect(await screen.findByRole('textbox', { name: 'Search users' })).toHaveValue('');
+      expect(screen.queryByRole('button', { name: /Jane/ })).not.toBeInTheDocument();
+    });
+
+    it.each(['returning to the chat', 'closing and reopening the search'])(
+      'keeps the new search open after %s while an addition is pending',
+      async (transition) => {
+        const addition = new Subject<AddChatUserResult>();
+        chatGatewayMock.addChatUser.mockReturnValue(addition);
+        await createComponent('1');
+        await search(jane);
+        await user.click(await screen.findByRole('button', { name: /Jane/ }));
+
+        if (transition === 'returning to the chat') {
+          await changeChat('2');
+          await changeChat('1');
+        } else {
+          await user.keyboard('{Escape}');
+          expect(screen.queryByRole('textbox', { name: 'Search users' })).not.toBeInTheDocument();
+        }
+        const field = await search(alice);
+
+        chatGatewayMock.chatUsers.mockReturnValue(
+          of([ChatMocks.chatUser({ id: 4, name: 'Jane' })]),
+        );
+        addition.next({ userAdded: true });
+        await fixture.whenStable();
+
+        expect(screen.getByRole('img', { name: 'Avatar Jane' })).toBeInTheDocument();
+        expect(field).toBeVisible();
+        expect(field).toHaveValue('alice');
+      },
+    );
   });
 
   describe('showing the chat members panel', () => {

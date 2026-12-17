@@ -17,7 +17,9 @@
   <div class="selected-chat__error-title">Failed to load chat</div>
   <div class="selected-chat__error-reason">{{ errorMessage }}</div>
 </div>
-} @else { @if(chat(); as chat) {
+} @else { @if(chat(); as selectedChat) {
+<!-- Пересоздаём шапку вместе с поиском при смене чата, сохраняя панель состава. -->
+@for (chat of [selectedChat]; track chat.id) {
 <app-selected-chat-header
   [chat]="chat"
   [isChatCreator]="isChatCreator()"
@@ -25,7 +27,7 @@
   (deleteRequested)="deleteChat()"
   (membersToggled)="toggleChatUsersPanel()"
 ></app-selected-chat-header>
-}
+} }
 
 <div class="selected-chat__conversation">
   @if(membersOpen()) { @if(currentUser(); as currentUser) {

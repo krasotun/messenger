@@ -15,16 +15,14 @@ test('retries the chat list and opens the selected chat without changing its add
   const { id } = (await chat.json()) as { id: number };
   const address = `/${id}`;
 
-  await page.route(
-    '**/chats',
-    (route) => route.fulfill({ status: 500, json: { reason: 'Network unavailable' } }),
-    { times: 1 },
-  );
+  await page.route('**/chats', (route) => route.fulfill({ status: 500, json: { reason: '' } }), {
+    times: 1,
+  });
   await page.goto(address);
 
   const list = page.locator('app-chat-list');
   const selectedChat = page.locator('app-selected-chat');
-  await expect(list.getByText('Network unavailable')).toBeVisible();
+  await expect(list.getByText('Failed to load chats. Please try again.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(1);
   await expect(selectedChat.getByText('Couldn’t load chats')).toBeVisible();
   await expect(selectedChat.getByText('Try again from the chat list')).toBeVisible();

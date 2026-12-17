@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, Routes, withComponentInputBinding } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { screen, within } from '@testing-library/angular/zoneless';
 import { userEvent } from '@testing-library/user-event';
@@ -7,9 +7,8 @@ import { ConfirmationService } from 'primeng/api';
 import { DialogService } from 'primeng/dynamicdialog';
 import { of, Subject, throwError } from 'rxjs';
 
-import { ChatsPage } from './chats-page';
+import { routes } from '../../app.routes';
 
-import { chatIdResolver } from '@core/routing/chat-id.resolver';
 import { ChatMocks } from '@domains/chats/testing';
 import { CurrentSessionStore, USER_GATEWAY } from '@domains/users';
 import { AUTH_GATEWAY, UserMocks } from '@domains/users/testing';
@@ -22,7 +21,6 @@ const secondChatMock = ChatMocks.chat({ id: 2, title: 'Analytics Q4' });
 const chatUserMock = ChatMocks.chatUser({ name: 'Johnny' });
 
 describe('chats routing', () => {
-  let routes: Routes;
   let chatGatewayMock: ReturnType<typeof ChatMocks.chatGateway>;
 
   const openChatWithPendingRequests = async () => {
@@ -37,23 +35,18 @@ describe('chats routing', () => {
     return { chats, users, harness };
   };
 
-  beforeEach(async () => {
-    // Роут-конфигурация чатов недоступна для статического импорта из
-    // `src/app/pages` (граница ESLint), поэтому берется динамически, как это
-    // уже делает production-код в `app.routes.ts`.
-    const { CHAT_GATEWAY } = await import('@domains/chats/data/chat-gateway');
-    const { SelectedChat } =
-      await import('@domains/chats/feature-selected-chat/selected-chat/selected-chat');
+  const createSecondChat = async () => {
+    const user = userEvent.setup();
+    chatGatewayMock.createChat.mockReturnValue(of({ id: secondChatMock.id }));
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'New chat' }));
+    await user.type(dialog.getByLabelText('Title'), secondChatMock.title);
+    await user.click(dialog.getByRole('button', { name: 'Create' }));
+  };
 
-    routes = [
-      {
-        path: '',
-        component: ChatsPage,
-        children: [
-          { path: ':chatId', component: SelectedChat, resolve: { chatId: chatIdResolver } },
-        ],
-      },
-    ];
+  beforeEach(async () => {
+    // Граница pages разрешает импорт из data только динамически.
+    const { CHAT_GATEWAY } = await import('@domains/chats/data/chat-gateway');
 
     chatGatewayMock = ChatMocks.chatGateway();
     chatGatewayMock.chats.mockReturnValue(of([chatMock]));
@@ -324,18 +317,13 @@ describe('chats routing', () => {
   });
 
   it('restores the selected chat after creating another chat and reloading the list', async () => {
-    const user = userEvent.setup();
     const chats = new Subject<(typeof chatMock)[]>();
     const harness = await RouterTestingHarness.create('/1');
     harness.detectChanges();
     expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
 
-    chatGatewayMock.createChat.mockReturnValue(of({ id: secondChatMock.id }));
     chatGatewayMock.chats.mockReturnValue(chats);
-    await user.click(screen.getByRole('button', { name: 'Create' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'New chat' }));
-    await user.type(dialog.getByLabelText('Title'), secondChatMock.title);
-    await user.click(dialog.getByRole('button', { name: 'Create' }));
+    await createSecondChat();
 
     expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Members' })).not.toBeInTheDocument();
@@ -350,6 +338,47 @@ describe('chats routing', () => {
     expect(screen.getAllByText(chatMock.title)).toHaveLength(2);
     expect(TestBed.inject(Router).url).toBe('/1');
   });
+
+  it.each([
+    { result: 'success', order: 'before' },
+    { result: 'error', order: 'before' },
+    { result: 'success', order: 'after' },
+    { result: 'error', order: 'after' },
+  ])(
+    'ignores the initial list $result arriving $order the reload after chat creation',
+    async ({ result, order }) => {
+      const { chats, harness } = await openChatWithPendingRequests();
+      const reload = new Subject<(typeof chatMock)[]>();
+      chatGatewayMock.chats.mockReturnValue(reload);
+      await createSecondChat();
+
+      const finishInitialRequest = () => {
+        if (result === 'success') {
+          chats.next([]);
+        } else {
+          chats.error(new ApplicationError('Network unavailable'));
+        }
+        harness.detectChanges();
+      };
+
+      if (order === 'before') {
+        finishInitialRequest();
+        expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+        expect(screen.queryByText('No chats yet')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+      }
+
+      reload.next([chatMock, secondChatMock]);
+      harness.detectChanges();
+
+      if (order === 'after') {
+        finishInitialRequest();
+      }
+
+      expect(screen.getByText(secondChatMock.title)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
+    },
+  );
 
   it.each(['success', 'error'])('ignores a late %s from the previous chat', async (result) => {
     const user = userEvent.setup();

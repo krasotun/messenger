@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, Observable, Subject, switchMap, tap } from 'rxjs';
 
@@ -10,7 +10,7 @@ import {
 import { ChatUser } from '@domains/chats/data/chat-user';
 import { ApplicationError } from '@shared/errors';
 import { NOTIFIER } from '@shared/notifications';
-import { createActionFlowState, createFormSubmitFlowState } from '@shared/submit-flow';
+import { createActionFlowState, FormSubmitFlowState } from '@shared/submit-flow';
 import { LoadStatus, Nullable } from '@shared/types';
 
 type ChatUsersState =
@@ -23,13 +23,6 @@ type ChatUsersState =
 export class ChatUsersStore {
   private readonly _chatGateway = inject(CHAT_GATEWAY);
   private readonly _notifier = inject(NOTIFIER);
-
-  private readonly _chatUserAdditionFlow = createFormSubmitFlowState();
-
-  readonly chatUserAdditionFlow = {
-    isSubmitting: this._chatUserAdditionFlow.isSubmitting,
-    succeeded$: this._chatUserAdditionFlow.succeeded$,
-  };
 
   private readonly _chatUserRemovalFlow = createActionFlowState();
 
@@ -64,24 +57,19 @@ export class ChatUsersStore {
       .subscribe();
   }
 
-  addChatUser(addChatUserInput: AddChatUserInput): void {
-    this._chatUserAdditionFlow.startSubmitting();
+  addChatUser(addChatUserInput: AddChatUserInput, chatUserAdditionFlow: FormSubmitFlowState): void {
+    chatUserAdditionFlow.startSubmitting();
 
     this._chatGateway.addChatUser(addChatUserInput).subscribe({
       next: () => {
-        if (!this._isChatStillSelected(addChatUserInput.chatId)) {
-          return;
+        if (this._isChatStillSelected(addChatUserInput.chatId)) {
+          this.loadChatUsers(addChatUserInput.chatId);
         }
 
-        this.loadChatUsers(addChatUserInput.chatId);
-        this._chatUserAdditionFlow.markSuccess();
+        chatUserAdditionFlow.markSuccess();
       },
       error: ({ message }: ApplicationError) => {
-        if (!this._isChatStillSelected(addChatUserInput.chatId)) {
-          return;
-        }
-
-        this._chatUserAdditionFlow.markError();
+        chatUserAdditionFlow.markError();
         this._notifier.error('Failed to add chat user', message);
       },
     });
@@ -90,28 +78,20 @@ export class ChatUsersStore {
   removeChatUser(removeChatUserInput: RemoveChatUserInput): void {
     this._chatGateway.removeChatUser(removeChatUserInput).subscribe({
       next: () => {
-        if (!this._isChatStillSelected(removeChatUserInput.chatId)) {
-          return;
+        if (this._isChatStillSelected(removeChatUserInput.chatId)) {
+          this.loadChatUsers(removeChatUserInput.chatId);
+          this._chatUserRemovalFlow.markSuccess();
         }
 
-        this.loadChatUsers(removeChatUserInput.chatId);
-        this._chatUserRemovalFlow.markSuccess();
         this._notifier.success('Remove member', 'Member removed');
       },
       error: ({ message }: ApplicationError) => {
-        if (this._isChatStillSelected(removeChatUserInput.chatId)) {
-          this._notifier.error('Failed to remove member', message);
-        }
+        this._notifier.error('Failed to remove member', message);
       },
     });
   }
 
   loadChatUsers(chatId: Nullable<number>): void {
-    if (untracked(this._state).chatId !== chatId) {
-      // При смене чата завершаем отправку без события успеха для новой панели.
-      this._chatUserAdditionFlow.markError();
-    }
-
     this._state.set(
       chatId === null
         ? { status: LoadStatus.Idle, chatId }
