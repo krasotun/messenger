@@ -53,6 +53,8 @@ export class SelectedChat {
     return status === LoadStatus.Idle || status === LoadStatus.Loading;
   });
 
+  readonly hasChatListError = computed(() => this._chatListStore.status() === LoadStatus.Error);
+
   readonly chat = computed(() => {
     const chatId = this.chatId();
 

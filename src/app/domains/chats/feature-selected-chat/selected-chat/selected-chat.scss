@@ -28,6 +28,25 @@
     place-items: center;
   }
 
+  &__message {
+    @include layout.column(8px, $align: center, $justify: center);
+    flex-grow: 1;
+    padding: 24px 20px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--color-text-muted);
+
+    p {
+      margin: 0;
+    }
+
+    p:first-child {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+    }
+  }
+
   &__error {
     @include layout.column(4px);
     flex-grow: 1;

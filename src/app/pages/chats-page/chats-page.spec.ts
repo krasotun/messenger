@@ -142,6 +142,86 @@ describe('chats routing', () => {
     expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
   });
 
+  it.each(['before', 'after'])(
+    'prioritizes the list failure when chat users fail %s the list',
+    async (order) => {
+      const chats = new Subject<(typeof chatMock)[]>();
+      const users = new Subject<(typeof chatUserMock)[]>();
+      chatGatewayMock.chats.mockReturnValue(chats);
+      chatGatewayMock.chatUsers.mockReturnValue(users);
+
+      const harness = await RouterTestingHarness.create('/1');
+      harness.detectChanges();
+      expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
+
+      if (order === 'before') {
+        users.error(new ApplicationError('Access denied'));
+        harness.detectChanges();
+      }
+
+      chats.error(new ApplicationError('Network unavailable'));
+      harness.detectChanges();
+      expect(screen.getByText('Couldn’t load chats')).toBeInTheDocument();
+
+      if (order === 'after') {
+        users.error(new ApplicationError('Access denied'));
+        harness.detectChanges();
+      }
+
+      expect(screen.getByText('Couldn’t load chats')).toBeInTheDocument();
+      expect(screen.getByText('Try again from the chat list')).toBeInTheDocument();
+      expect(screen.queryByText('Failed to load chat')).not.toBeInTheDocument();
+      expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    },
+  );
+
+  it('lets the user retry list failures and restores the chat at the same address', async () => {
+    const user = userEvent.setup();
+    const retry = new Subject<(typeof chatMock)[]>();
+    const nextRetry = new Subject<(typeof chatMock)[]>();
+    chatGatewayMock.chats
+      .mockReturnValueOnce(throwError(() => new ApplicationError('Network unavailable')))
+      .mockReturnValueOnce(retry)
+      .mockReturnValueOnce(nextRetry);
+    chatGatewayMock.chatUsers.mockReturnValue(of([chatUserMock]));
+
+    const harness = await RouterTestingHarness.create('/1');
+    harness.detectChanges();
+
+    expect(screen.getByText('Failed to load chats')).toBeInTheDocument();
+    expect(screen.getByText('Network unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t load chats')).toBeInTheDocument();
+    expect(screen.getByText('Try again from the chat list')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Members' })).not.toBeInTheDocument();
+    expect(TestBed.inject(Router).url).toBe('/1');
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+    expect(screen.queryByText('Couldn’t load chats')).not.toBeInTheDocument();
+    expect(screen.queryByText('Try again from the chat list')).not.toBeInTheDocument();
+    expect(TestBed.inject(Router).url).toBe('/1');
+
+    retry.error(new ApplicationError('Still offline'));
+    harness.detectChanges();
+
+    expect(screen.getByText('Still offline')).toBeInTheDocument();
+    expect(screen.getByText('Couldn’t load chats')).toBeInTheDocument();
+    expect(screen.getByText('Try again from the chat list')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+    nextRetry.next([chatMock]);
+    harness.detectChanges();
+
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    const header = within(screen.getByRole('button', { name: 'Members' }));
+    expect(header.getByRole('img', { name: 'Avatar Johnny' })).toBeInTheDocument();
+    expect(TestBed.inject(Router).url).toBe('/1');
+  });
+
   it('restores the selected chat after creating another chat and reloading the list', async () => {
     const user = userEvent.setup();
     const chats = new Subject<(typeof chatMock)[]>();

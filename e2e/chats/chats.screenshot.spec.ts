@@ -128,6 +128,29 @@ test('chat users panel @visual', async ({ page, request }) => {
   await expect(page).toHaveScreenshot('chat-users-panel.png', { maxDiffPixels: 2000 });
 });
 
+test('selected chat list error @visual', async ({ page, request }) => {
+  const user = {
+    ...mockUser,
+    login: 'mockChatListErrorLogin',
+    email: 'mock-chat-list-error@email.email',
+  };
+  await request.post('http://localhost:3000/auth/signup', { data: user });
+  const { login, password } = user;
+  await page.context().request.post('http://localhost:3000/auth/signin', {
+    data: { login, password },
+  });
+
+  await page.route('**/chats', (route) =>
+    route.fulfill({ status: 500, json: { reason: 'Network unavailable' } }),
+  );
+  await page.goto('/1');
+
+  const selectedChat = page.locator('app-selected-chat');
+  await expect(selectedChat.getByText('Couldn’t load chats')).toBeVisible();
+  await expect(selectedChat.getByText('Try again from the chat list')).toBeVisible();
+  await expect(selectedChat).toHaveScreenshot('selected-chat-list-error.png', { threshold: 0.05 });
+});
+
 test('selected chat loading @visual', async ({ page, request }) => {
   const user = {
     ...mockUser,

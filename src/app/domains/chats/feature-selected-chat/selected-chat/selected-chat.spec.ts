@@ -396,6 +396,22 @@ describe('SelectedChat', () => {
         expect(queryChatUsersPanel()).not.toBeInTheDocument();
       });
 
+      it('hides the open panel, header and actions when reloading the chat list fails', async () => {
+        expect(queryChatUsersPanel()).toBeInTheDocument();
+        chatGatewayMock.chats.mockReturnValue(
+          throwError(() => new ApplicationError('Network unavailable')),
+        );
+        TestBed.inject(ChatListStore).loadChats();
+        await fixture.whenStable();
+
+        expect(screen.getByText('Couldn’t load chats')).toBeInTheDocument();
+        expect(screen.queryByText('Network unavailable')).not.toBeInTheDocument();
+        expect(screen.queryByText(firstChatMock.title)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+        expect(queryChatUsersPanel()).not.toBeInTheDocument();
+        expect(screen.queryByText('Johnny')).not.toBeInTheDocument();
+      });
+
       it('shows no members panel when the chat users fail to load', async () => {
         chatGatewayMock.chatUsers.mockReturnValue(
           throwError(() => new ApplicationError('mockReason')),
