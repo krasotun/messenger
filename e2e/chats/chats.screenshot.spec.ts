@@ -150,3 +150,22 @@ test('selected chat loading @visual', async ({ page, request }) => {
     threshold: 0.05,
   });
 });
+
+test('selected chat unavailable @visual', async ({ page, request }) => {
+  const user = {
+    ...mockUser,
+    login: 'mockUnavailableChatLogin',
+    email: 'mock-unavailable-chat@email.email',
+  };
+  await request.post('http://localhost:3000/auth/signup', { data: user });
+  const { login, password } = user;
+  await page.context().request.post('http://localhost:3000/auth/signin', {
+    data: { login, password },
+  });
+
+  await page.goto('/999');
+
+  await expect(page.getByText('Chat unavailable')).toBeVisible();
+  await expect(page.getByText('Select another chat or create a new one')).toBeVisible();
+  await expect(page.locator('app-selected-chat')).toHaveScreenshot('selected-chat-unavailable.png');
+});

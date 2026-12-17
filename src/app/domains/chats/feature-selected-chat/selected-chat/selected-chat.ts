@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, numberAttribute, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
@@ -11,7 +11,17 @@ import { ChatListStore } from '@domains/chats/data/chat-list-store';
 import { ChatUser } from '@domains/chats/data/chat-user';
 import { ChatUsersStore } from '@domains/chats/data/chat-users-store';
 import { CurrentSessionStore } from '@domains/users';
-import { LoadStatus } from '@shared/types';
+import { LoadStatus, Nullable } from '@shared/types';
+
+const parseChatId = (value: string): Nullable<number> => {
+  if (!/^\d+$/.test(value)) {
+    return null;
+  }
+
+  const id = Number(value);
+
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
 
 const DELETE_CHAT_MESSAGE =
   "The chat and its messages disappear for every member. This can't be undone.";
@@ -34,7 +44,7 @@ const escapeHtml = (text: string): string =>
 })
 export class SelectedChat {
   readonly chatId = input.required({
-    transform: numberAttribute,
+    transform: parseChatId,
   });
 
   private readonly _chatUsersStore = inject(ChatUsersStore);
@@ -59,6 +69,12 @@ export class SelectedChat {
     return this._chatListStore.chats().find((chat) => chat.id === chatId) ?? null;
   });
 
+  readonly isChatUnavailable = computed(
+    () =>
+      this.chatId() === null ||
+      (this._chatListStore.status() === LoadStatus.Loaded && this.chat() === null),
+  );
+
   readonly isChatCreator = computed(() => {
     const chat = this.chat();
     const currentUser = this._currentSessionStore.currentUser();
@@ -71,7 +87,17 @@ export class SelectedChat {
 
   constructor() {
     effect(() => {
-      this._chatUsersStore.loadChatUsers(this.chatId());
+      const chatId = this.chatId();
+
+      if (chatId !== null) {
+        this._chatUsersStore.loadChatUsers(chatId);
+      }
+    });
+
+    effect(() => {
+      if (this.isChatUnavailable()) {
+        this.closeChatUsersPanel();
+      }
     });
 
     this._chatListStore.chatDeletionFlow.succeeded$.pipe(takeUntilDestroyed()).subscribe(() => {

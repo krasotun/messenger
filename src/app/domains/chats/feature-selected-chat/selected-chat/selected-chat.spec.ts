@@ -324,6 +324,38 @@ describe('SelectedChat', () => {
       expect(queryChatUsersPanel()).toBeInTheDocument();
     });
 
+    it.each(['abc', '999'])(
+      'keeps the panel closed after visiting unavailable chat %s until Members is clicked',
+      async (unavailableId) => {
+        const firstUsers = new Subject<ChatUser[]>();
+        chatGatewayMock.chatUsers.mockImplementation((id) =>
+          id === firstChatMock.id ? firstUsers : of([secondChatUserMock]),
+        );
+
+        await createComponent('1');
+        await openChatUsersPanel();
+
+        await changeChat(unavailableId);
+        firstUsers.error(new ApplicationError('Access denied'));
+        await fixture.whenStable();
+
+        expect(screen.getByText('Chat unavailable')).toBeInTheDocument();
+        expect(screen.queryByText(firstChatMock.title)).not.toBeInTheDocument();
+        expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+        expect(queryChatUsersPanel()).not.toBeInTheDocument();
+
+        await changeChat('2');
+
+        expect(screen.getByText(secondChatMock.title)).toBeInTheDocument();
+        expect(queryChatUsersPanel()).not.toBeInTheDocument();
+
+        await openChatUsersPanel();
+
+        expect(within(screen.getByRole('list')).getByText('Billie')).toBeInTheDocument();
+      },
+    );
+
     describe('when the members panel is open', () => {
       beforeEach(async () => {
         await createComponent('1');

@@ -78,6 +78,93 @@ describe('chats routing', () => {
     });
   });
 
+  it.each(['/abc', '/0', '/-1', '/1.5', '/1e0'])(
+    'rejects %s without waiting for the list or requesting chat users',
+    async (url) => {
+      const chats = new Subject<(typeof chatMock)[]>();
+      chatGatewayMock.chats.mockReturnValue(chats);
+
+      const harness = await RouterTestingHarness.create(url);
+      harness.detectChanges();
+
+      expect(screen.getByText('Chat unavailable')).toBeInTheDocument();
+      expect(screen.getByText('Select another chat or create a new one')).toBeInTheDocument();
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+      expect(chatGatewayMock.chatUsers).not.toHaveBeenCalled();
+
+      chats.error(new ApplicationError('Network error'));
+      harness.detectChanges();
+
+      expect(screen.getByText('Chat unavailable')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
+      expect(chatGatewayMock.chatUsers).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe(url);
+    },
+  );
+
+  it.each(['/01', '/1'])('opens chat 1 at %s', async (url) => {
+    const harness = await RouterTestingHarness.create(url);
+    harness.detectChanges();
+
+    expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(1);
+    expect(screen.getByRole('button', { name: 'Members' })).toBeInTheDocument();
+    expect(screen.getAllByText(chatMock.title)).toHaveLength(2);
+    expect(TestBed.inject(Router).url).toBe(url);
+  });
+
+  it.each([
+    { url: '/1e0', requests: 0 },
+    { url: '/999', requests: 1 },
+  ])('lets the user select another chat from $url', async ({ url, requests }) => {
+    const user = userEvent.setup();
+    const harness = await RouterTestingHarness.create(url);
+    harness.detectChanges();
+
+    expect(screen.getByText('Chat unavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Members' })).not.toBeInTheDocument();
+    expect(chatGatewayMock.chatUsers).toHaveBeenCalledTimes(requests);
+
+    await user.click(screen.getByText(chatMock.title));
+
+    expect(await screen.findByRole('button', { name: 'Members' })).toBeInTheDocument();
+    expect(TestBed.inject(Router).url).toBe('/1');
+  });
+
+  it.each([
+    { list: 'empty', chats: [], users: 'succeeded' },
+    { list: 'empty', chats: [], users: 'failed' },
+    { list: 'non-empty', chats: [chatMock], users: 'succeeded' },
+    { list: 'non-empty', chats: [chatMock], users: 'failed' },
+  ])(
+    'shows an unavailable chat when the list is $list and loading users has $users',
+    async ({ chats, users }) => {
+      const list = new Subject<(typeof chatMock)[]>();
+      chatGatewayMock.chats.mockReturnValue(list);
+      chatGatewayMock.chatUsers.mockReturnValue(
+        users === 'succeeded'
+          ? of([chatUserMock])
+          : throwError(() => new ApplicationError('Access denied')),
+      );
+
+      const harness = await RouterTestingHarness.create('/999');
+      harness.detectChanges();
+
+      expect(chatGatewayMock.chatUsers).toHaveBeenCalledWith(999);
+      expect(screen.getByRole('progressbar', { name: 'Loading chat' })).toBeInTheDocument();
+
+      list.next(chats);
+      harness.detectChanges();
+
+      expect(screen.getByText('Chat unavailable')).toBeInTheDocument();
+      expect(screen.getByText('Select another chat or create a new one')).toBeInTheDocument();
+      expect(screen.queryByText('Failed to load chat')).not.toBeInTheDocument();
+      expect(screen.queryByText('Access denied')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Members' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
+      expect(TestBed.inject(Router).url).toBe('/999');
+    },
+  );
+
   it('shows the header as soon as the list arrives, before chat users', async () => {
     const chats = new Subject<(typeof chatMock)[]>();
     const users = new Subject<(typeof chatUserMock)[]>();
