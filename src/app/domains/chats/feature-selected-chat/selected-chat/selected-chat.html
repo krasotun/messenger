@@ -7,6 +7,11 @@
 <div class="selected-chat__loading">
   <p-progress-spinner ariaLabel="Loading chat" />
 </div>
+} @else if (hasChatListError()) {
+<div class="selected-chat__message">
+  <p>Couldn’t load chats</p>
+  <p>Try again from the chat list</p>
+</div>
 } @else if (errorMessage(); as errorMessage) {
 <div class="selected-chat__error">
   <div class="selected-chat__error-title">Failed to load chat</div>
