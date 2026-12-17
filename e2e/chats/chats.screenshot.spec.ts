@@ -188,7 +188,8 @@ test('selected chat unavailable @visual', async ({ page, request }) => {
 
   await page.goto('/999');
 
-  await expect(page.getByText('Chat unavailable')).toBeVisible();
-  await expect(page.getByText('Select another chat or create a new one')).toBeVisible();
-  await expect(page.locator('app-selected-chat')).toHaveScreenshot('selected-chat-unavailable.png');
+  const selectedChat = page.locator('app-selected-chat');
+  await expect(selectedChat.getByText('Chat unavailable')).toBeVisible();
+  await expect(selectedChat.getByText('Select another chat or create a new one')).toBeVisible();
+  await expect(selectedChat).toHaveScreenshot('selected-chat-unavailable.png', { threshold: 0.05 });
 });
